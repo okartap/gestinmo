@@ -4563,6 +4563,8 @@ pulsar el botón, sin tener que elegir ninguna empresa primero. -->
 
     <!-- GRÁFICA MENSUAL -->
     <div class="chart-card" style="margin-bottom:16px;">
+      <!-- 02/12/2026 (Patry, opción C): rentas de los contratos activos, al mes y al año -->
+      <div id="dash-rentas"></div>
       <div class="chart-title" style="font-size:11px;color:var(--silver-mid);letter-spacing:1.5px;">Acumulado mensual · <span id="dash-chart-year">2026</span></div>
       <div class="bar-chart" id="dash-bar-chart"></div>
       <div class="legend">
@@ -28030,7 +28032,37 @@ function registro_abrir() {
   if (typeof pend_render === 'function') pend_render();
 }
 
+// 02/12/2026 (Patry): "Rentas al mes / al año" en Inicio, arriba del gráfico.
+// Suma la renta de los contratos ACTIVOS cuya empresa (dueño del piso,
+// pend_empresaContrato, regla D3) es la de Inicio. Las rústicas se cobran una
+// vez al año: no entran en "al mes" y sí en "al año" (al año = mes × 12 + rústicas).
+function dash_rentasCalc(emp) {
+  var r = { mes: 0, n: 0, rus: 0, nRus: 0 };
+  try {
+    var ipr = pend_inmPorRef();
+    (JSON.parse(localStorage.getItem('contratos:lista') || '[]') || []).forEach(function(c) {
+      if (!c || c.deleted || c.estado !== 'activo' || pend_empresaContrato(c, ipr) !== emp) return;
+      var x = numES(c.renta) || 0; if (!(x > 0)) return;
+      if (String(c.tipo || '').indexOf('rustica') === 0) { r.rus += x; r.nRus++; } else { r.mes += x; r.n++; }
+    });
+  } catch (e) {}
+  return r;
+}
+function dash_rentasRender() {
+  var el = document.getElementById('dash-rentas'); if (!el) return;
+  var emp = localStorage.getItem('patrimer:empresa') || 'patrimer';
+  var r = dash_rentasCalc(emp);
+  if (!(r.mes > 0) && !(r.rus > 0)) { el.innerHTML = ''; return; }
+  var f = function(v) { return fmtGlobal(Math.round(v)) + ' €'; };
+  var nTot = r.n + r.nRus;
+  el.innerHTML = '<div style="border-bottom:1px solid var(--border);padding-bottom:8px;margin-bottom:10px;">'
+    + '<div style="display:flex;justify-content:space-around;text-align:center;">'
+    + '<div><div style="font-size:10px;color:var(--silver-mid);letter-spacing:.5px;">RENTAS AL MES</div><div style="font-size:18px;font-weight:700;color:var(--accent-green);">' + f(r.mes) + '</div></div>'
+    + '<div><div style="font-size:10px;color:var(--silver-mid);letter-spacing:.5px;">RENTAS AL AÑO</div><div style="font-size:18px;font-weight:700;color:var(--silver-bright);">' + f(r.mes * 12 + r.rus) + '</div></div></div>'
+    + '<div style="font-size:10.5px;color:var(--text2);text-align:center;margin-top:3px;">' + nTot + ' contrato' + (nTot === 1 ? '' : 's') + (r.rus > 0 ? ' · incluye ' + f(r.rus) + '/año de rústicas' : '') + '</div></div>';
+}
 function dash_buildChart(year, facturas, _reintentado) {
+  try { dash_rentasRender(); } catch (e) {}
   // BLINDAJE DE DATOS: igual que en fac_resumenAnual, hay que mirar
   // primero las facturas REALES del mes (facturacion:facturas) y solo
   // usar el histórico como respaldo cuando no hay factura real — si no,
