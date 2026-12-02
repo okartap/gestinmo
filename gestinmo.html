@@ -4434,6 +4434,8 @@ pulsar el botón, sin tener que elegir ninguna empresa primero. -->
 
   <main class="main">
     <div class="date-strip" id="dateStrip" style="text-align:center;"></div>
+    <!-- 02/12/2026 (Patry): franja de pendientes arriba; abre la ventana con la lista -->
+    <div id="pend-banner" onclick="pend_abrirHoja()" style="display:none;margin:0 0 12px;padding:9px 14px;border-radius:12px;background:rgba(224,156,58,.14);border:1px solid rgba(224,156,58,.55);align-items:center;justify-content:center;gap:8px;font-size:13px;font-weight:700;color:var(--accent-amber);cursor:pointer;text-align:center;"></div>
 
     <!-- FILA 1: Ingresos acumulados + Previsión anual -->
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
@@ -4579,13 +4581,7 @@ pulsar el botón, sin tener que elegir ninguna empresa primero. -->
          desactualizada). Cerrado por defecto — solo hay que abrirlo si hay
          algo. Si no hay nada pendiente, la tarjeta entera desaparece sola,
          igual que el aviso de rústico en Cobros. -->
-    <div class="chart-card" id="pend-card" style="margin-bottom:16px;display:none;">
-      <div style="display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;position:relative;" onclick="pend_toggle()">
-        <div style="font-size:13px;font-weight:700;letter-spacing:.5px;color:var(--silver-bright);text-align:center;">⚠️ PENDIENTE DE GESTIONAR<span id="pend-contador" style="font-size:11px;font-weight:600;color:var(--accent-amber);margin-left:8px;"></span></div>
-        <div id="pend-toggle-icon" style="font-size:12px;color:var(--silver-dim);position:absolute;right:0;">▾</div>
-      </div>
-      <div id="pend-body" style="display:none;margin-top:12px;"></div>
-    </div>
+    <!-- 02/12/2026: el desplegable de aquí se quita; la lista va en la ventana #pend-hoja (franja de arriba) -->
 
     <!-- 12/10/2026: AGENDA "PRÓXIMOS 90 DÍAS" — todo lo que toca en los
          próximos 3 meses, en orden de fecha (ver agenda_calcular). -->
@@ -26918,6 +26914,9 @@ function pend_calcular() {
 }
 
 let _pendAbiertos = false;
+// 02/12/2026: la lista de pendientes se abre en una ventana superpuesta.
+function pend_abrirHoja() { var h = document.getElementById('pend-hoja'); if (h) h.classList.add('open'); }
+function pend_cerrarHoja() { var h = document.getElementById('pend-hoja'); if (h) h.classList.remove('open'); }
 function pend_toggle() {
   _pendAbiertos = !_pendAbiertos;
   var body = document.getElementById('pend-body');
@@ -27833,7 +27832,7 @@ function pend_render() {
   try { tes_renderInicio(); } catch (eTs) { console.warn('Tesorería (Inicio):', eTs.message); } // 11/11/2026
   try { res_renderInicio(); } catch (eRs) { console.warn('Resumen mensual (Inicio):', eRs.message); } // 11/11/2026
   try { emg_renderInicio(); } catch (eEm) { console.warn('Si me pasa algo (Inicio):', eEm.message); } // 12/11/2026
-  var card = document.getElementById('pend-card');
+  var card = document.getElementById('pend-banner'); // 02/12/2026: franja de arriba (antes, el desplegable)
   var body = document.getElementById('pend-body');
   var contador = document.getElementById('pend-contador');
   if (!card || !body) return;
@@ -27842,9 +27841,11 @@ function pend_render() {
   if (items.length === 0) {
     card.style.display = 'none';
     body.innerHTML = '';
+    pend_cerrarHoja();
     return;
   }
-  card.style.display = 'block';
+  card.style.display = 'flex';
+  card.innerHTML = '⚠️ Tienes <b style="color:var(--silver-bright);">' + items.length + '</b> ' + (items.length === 1 ? 'cosa pendiente' : 'cosas pendientes') + ' de gestionar <span style="color:var(--silver-dim);">›</span>';
   if (contador) contador.textContent = '(' + items.length + ')';
   body.innerHTML = items.map(function(it, i) {
     var btn = it.accion ? '<button class="btn-secondary" style="width:auto;padding:6px 12px;font-size:11px;margin:6px 0 0;" onclick="pend_gestionar(' + i + ')">Gestionar →</button>' : '';
@@ -27875,6 +27876,7 @@ function pend_render() {
 function pend_gestionar(i) {
   var it = _pendItems[i];
   if (!it || !it.accion) return;
+  pend_cerrarHoja(); // 02/12/2026
   // PUNTO 221 (01/10/2026): si el aviso es de otra empresa, se cambia a ella
   // antes de abrir la pantalla (igual que ya hacía el aviso del snapshot).
   if (it.empresa && it.empresa !== (localStorage.getItem('patrimer:empresa') || 'patrimer')) {
@@ -28054,12 +28056,12 @@ function dash_rentasRender() {
   var r = dash_rentasCalc(emp);
   if (!(r.mes > 0) && !(r.rus > 0)) { el.innerHTML = ''; return; }
   var f = function(v) { return fmtGlobal(Math.round(v)) + ' €'; };
-  var nTot = r.n + r.nRus;
+  var tiposTxt = r.n + ' VIV' + (r.nRus > 0 ? ' · ' + r.nRus + ' RUS' : ''); // 02/12/2026 (Patry)
   el.innerHTML = '<div style="border-bottom:1px solid var(--border);padding-bottom:8px;margin-bottom:10px;">'
     + '<div style="display:flex;justify-content:space-around;text-align:center;">'
     + '<div><div style="font-size:10px;color:var(--silver-mid);letter-spacing:.5px;">RENTAS AL MES</div><div style="font-size:18px;font-weight:700;color:var(--accent-green);">' + f(r.mes) + '</div></div>'
     + '<div><div style="font-size:10px;color:var(--silver-mid);letter-spacing:.5px;">RENTAS AL AÑO</div><div style="font-size:18px;font-weight:700;color:var(--silver-bright);">' + f(r.mes * 12 + r.rus) + '</div></div></div>'
-    + '<div style="font-size:10.5px;color:var(--text2);text-align:center;margin-top:3px;">' + nTot + ' contrato' + (nTot === 1 ? '' : 's') + (r.rus > 0 ? ' · incluye ' + f(r.rus) + '/año de rústicas' : '') + '</div></div>';
+    + '<div style="font-size:10.5px;color:var(--text2);text-align:center;margin-top:3px;">' + tiposTxt + (r.rus > 0 ? ' · incluye ' + f(r.rus) + '/año de rústicas' : '') + '</div></div>';
 }
 function dash_buildChart(year, facturas, _reintentado) {
   try { dash_rentasRender(); } catch (e) {}
@@ -32660,5 +32662,18 @@ if ('serviceWorker' in navigator) {
     <button class="btn2" onclick="closeModalById('caja-modal')" style="margin-top:8px;">Cancelar</button>
   </div>
 </div>
+<!-- 02/12/2026: VENTANA "PENDIENTE DE GESTIONAR" (se abre desde la franja de Inicio) -->
+<div class="modal-overlay" id="pend-hoja" style="z-index:1000;" onclick="if(event.target===this)pend_cerrarHoja()">
+  <div class="modal-sheet" style="display:flex;flex-direction:column;">
+    <div class="modal-handle"></div>
+    <div class="modal-header" style="justify-content:center;position:sticky;top:0;z-index:2;background:var(--navy-mid);">
+      <div class="modal-title" style="font-size:14px;">⚠️ Pendiente de gestionar <span id="pend-contador" style="color:var(--accent-amber);"></span></div>
+      <div class="modal-close" style="position:absolute;right:16px;" onclick="pend_cerrarHoja()">✕</div>
+    </div>
+    <div id="pend-body" style="padding:8px 14px 0;"></div>
+    <div style="padding:6px 14px 0;"><button class="btn-secondary" onclick="pend_cerrarHoja()">Cerrar</button></div>
+  </div>
+</div>
+
 </body>
 </html>
