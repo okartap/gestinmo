@@ -2107,6 +2107,7 @@ const DATA_KEYS = [
   'inmuebles:incidencias', 'contratos:actas', // 11/11/2026: incidencias por piso y actas de entrada/salida
   'patricio:emergencia', // 12/11/2026: "Si me pasa algo"
   'fin:prestamos:patricio', 'fin:prestamos:patrimer', // 13/11/2026: préstamos que he dado
+  'fin:hipotecas:patricio', 'fin:hipotecas:patrimer', 'fin:hist_etapas:patricio', 'fin:hist_etapas:patrimer', // 02/12/2026: hipotecas y etapas del Histórico
   'app:fix_ctr_viv01_dup_v1', // 11/11/2026: contrato duplicado en VIV01 borrado
   // PUNTO 97 (05/09/2026): alquileres mensuales (alquiler+comunidad por
   // inmueble y mes) y seguro/IBI anual por inmueble — alimentan solos la
@@ -2952,7 +2953,7 @@ function _esListaPorIdClave(key) {
   // desde el primer día (nunca ha vivido sin este blindaje) — cada
   // documento ya nace con un id propio (ver inmdoc_guardar), igual que
   // Clientes/Documentos.
-  return key === 'fin:prestamos:patricio' || key === 'fin:prestamos:patrimer' || key === 'clientes:lista' || key === 'documentos:lista' || key === 'fin:patrimonio_financiero:patricio' || key === 'kurra:movimientos' || key === 'ingresos:otros:patricio' || key === 'inmuebles:documentos' || key === 'inmuebles:administradores' || key === 'trading:capital_inicial' || key === 'renta:dividendos_manuales' || key === 'renta:certificados' || key === 'fin:divcal_ajustes' || key === 'renta:intereses_cuenta' || key === 'fin:caja_movs' || key === 'fin:tesoreria_manual' || key === 'inmuebles:incidencias' || key === 'contratos:actas';
+  return key === 'fin:prestamos:patricio' || key === 'fin:prestamos:patrimer' || key === 'fin:hipotecas:patricio' || key === 'fin:hipotecas:patrimer' || key === 'fin:hist_etapas:patricio' || key === 'fin:hist_etapas:patrimer' || key === 'clientes:lista' || key === 'documentos:lista' || key === 'fin:patrimonio_financiero:patricio' || key === 'kurra:movimientos' || key === 'ingresos:otros:patricio' || key === 'inmuebles:documentos' || key === 'inmuebles:administradores' || key === 'trading:capital_inicial' || key === 'renta:dividendos_manuales' || key === 'renta:certificados' || key === 'fin:divcal_ajustes' || key === 'renta:intereses_cuenta' || key === 'fin:caja_movs' || key === 'fin:tesoreria_manual' || key === 'inmuebles:incidencias' || key === 'contratos:actas';
 }
 
 // PUNTO 160 (10/09/2026): los 3 Históricos de Facturación nunca tienen dos
@@ -4517,6 +4518,7 @@ pulsar el botón, sin tener que elegir ninguna empresa primero. -->
           <!-- PUNTO 72 (28/08/2026): "Cuentas + Fondos" — misma liquidez para
           inversión que en Finanzas, a modo de prueba en Inicio. Solo visible
           con Patrimer activo. -->
+          <div class="row" id="dash-pat-deuda-row" style="display:none;"><span>Hipoteca</span><span id="dash-pat-deuda" style="color:#e57373;">—</span></div>
           <div class="row" id="dash-pat-liquidez-row" style="display:none;"><span>CC+F</span><span id="dash-pat-liquidez" style="color:var(--accent-green);">—</span></div>
           <!-- AJUSTE 25/08/2026 (noche): "Total+IGC" pasa a ser una fila más,
           con el mismo formato que Inmobiliario/Financiero (antes iba en
@@ -6759,6 +6761,20 @@ no interferir con él. Ver det_padronAbrirBaja()/det_padronConfirmarBaja(). -->
     </div>
     </div>
   </div>
+  <!-- 02/12/2026 (Patry): hipotecas y deudas (solo Patricio) -->
+  <div class="fin-section" id="fin-hipotecas-section" style="display:none;">
+    <div class="fin-section-header">
+      <button class="fin-collapse-btn" style="margin-right:auto;" id="fin-hipotecas-chev" onclick="fin_toggleSeccion('hipotecas')">&#9660;</button>
+      <div class="fin-section-title">🏦 Hipotecas y deudas</div>
+      <button class="fin-add-btn" onclick="hip_nuevo()">&#xFF0B;</button>
+    </div>
+    <div id="fin-hipotecas-body">
+    <div id="fin-hipotecas-lista"></div>
+    <div class="fin-total-row" id="fin-hipotecas-total" style="display:none;justify-content:center;padding:14px 4px 4px;">
+      <span id="fin-hipotecas-total-val" style="color:#e57373;font-weight:700;font-size:17px;">-</span>
+    </div>
+    </div>
+  </div>
   <!-- PUNTO 92 (05/09/2026): Histórico de patrimonio (Liquidez/Invertido/
   Inmobiliario/Total), mensual, con snapshot manual — solo Patrimer y
   Patricio (ver fin_patHist_render, más abajo en el archivo). -->
@@ -8237,6 +8253,7 @@ const BACKUP_KEYS = [
   'inmuebles:incidencias', 'contratos:actas', // 11/11/2026: incidencias por piso y actas de entrada/salida
   'patricio:emergencia', // 12/11/2026: "Si me pasa algo"
   'fin:prestamos:patricio', 'fin:prestamos:patrimer', // 13/11/2026: préstamos que he dado
+  'fin:hipotecas:patricio', 'fin:hipotecas:patrimer', 'fin:hist_etapas:patricio', 'fin:hist_etapas:patrimer', // 02/12/2026: hipotecas y etapas del Histórico
   'app:fix_ctr_viv01_dup_v1', // 11/11/2026: contrato duplicado en VIV01 borrado
   // PUNTO 97 (05/09/2026): alquileres mensuales y seguro/IBI por inmueble.
   'inmuebles:alquileres_mensuales','inmuebles:seguro_ibi',
@@ -20415,7 +20432,7 @@ function fin_renderUltimaActualizacion() {
 // pediste. El estado (plegada/desplegada) se guarda en el dispositivo
 // (no se sincroniza entre Patricio/Mercedes ni entre dispositivos) para
 // que la próxima vez que abras Finanzas se quede como lo dejaste.
-var FIN_SECCIONES_COLAPSABLES = ['cuentas', 'acciones', 'fondos', 'urbanitae', 'prestamos', 'pathist', 'tesoreria', 'finper', 'trading'];
+var FIN_SECCIONES_COLAPSABLES = ['cuentas', 'acciones', 'fondos', 'urbanitae', 'prestamos', 'hipotecas', 'pathist', 'tesoreria', 'finper', 'trading'];
 // 11/11/2026 (Patry): al abrir la app, TODAS las secciones empiezan
 // cerradas. Mientras la app siga abierta se respeta lo que abras o cierres
 // (aunque cambies de pantalla); al cerrarla del todo, vuelven a cerradas.
@@ -20460,6 +20477,7 @@ function fin_render() {
   fin_renderAcciones();
   fin_renderUrbanitae();
   try { prs_render(); } catch (ePrs) { console.warn('Préstamos:', ePrs.message); } // 13/11/2026
+  try { hip_render(); } catch (eHip) { console.warn('Hipotecas:', eHip.message); } // 02/12/2026
   fin_patHist_render();
   try { tes_render(); } catch (eTes) { console.warn('Tesorería:', eTes.message); } // 11/11/2026 (I1)
   finper_render();
@@ -22238,9 +22256,20 @@ function tes_calcular(emp) {
     var dcaMes = dcas.reduce(function(s, d) { return s + d.imp * ((d.dias && d.dias.length) || 2); }, 0);
     if (dcaMes > 0) completos.forEach(function(x) { add(x.ym, 'Aportaciones automáticas a fondos y acciones', -dcaMes, 'pasan de la cuenta a inversión'); });
   } catch (e) {}
+  // 02/12/2026: hipoteca — tu parte de cada cuota y el seguro de hogar al renovar
+  var _hayHip = false;
+  try {
+    if (emp === 'patricio') hip_activas('patricio').forEach(function(h) {
+      var C = hip_cuadro(h); if (!C.length) return; _hayHip = true;
+      var E = hip_estado(h), nom = (h.nombre || 'Hipoteca') + (h.banco ? ' ' + h.banco : '');
+      C.forEach(function(c) { addFecha(c.fecha, nom + ' (tu parte)', -E.miCuota, 'cuota ' + fin_fmt(c.cuota) + ' · la otra parte la pone ' + (h.saldoQuien ? 'el saldo' : 'el otro titular')); });
+      if (numES(h.hogarPrima) > 0 && h.hogarRenov) addFecha(h.hogarRenov, 'Seguro de hogar (' + nom + ')', -numES(h.hogarPrima), 'lo pagas tú; si sale del saldo de la conjunta, no');
+    });
+  } catch (eHip) {}
   // Lo añadido a mano (una vez o cada mes)
   tes_manualLoad().forEach(function(it) {
     if (!it || it.deleted || it.emp !== emp || !it.fecha) return;
+    if (_hayHip && /hipoteca/i.test(it.concepto || '')) { if (notas.indexOf('La entrada manual «' + it.concepto + '» no se cuenta: la cuota sale de Finanzas → Hipotecas') < 0) notas.push('La entrada manual «' + it.concepto + '» no se cuenta: la cuota sale de Finanzas → Hipotecas'); return; } // 02/12/2026
     var imp = numES(it.importe) || 0; if (!imp) return;
     if (it.repetir === 'mes') { var desde = String(it.fecha).slice(0, 7); completos.forEach(function(x) { if (x.ym >= desde) o_add(x.ym); }); }
     else addFecha(it.fecha, it.concepto || 'Apuntado a mano', imp, 'apuntado por ti');
@@ -23312,6 +23341,284 @@ function prs_avisosPend() {
 }
 
 // ═══════════════════════════════════════════════════════════════════════
+// 02/12/2026 (Patry): 🏦 HIPOTECAS Y DEUDAS (Finanzas, solo Patricio).
+// Ver claude/decision_02_12_hipoteca.md. Datos: 'fin:hipotecas:<empresa>'
+// (lista por id, se sincroniza). En el código no va ningún dato de la
+// hipoteca (repositorio público): todo lo mete Patry en el formulario.
+// - Cuadro de amortización francés a tipo fijo desde la primera cuota; el
+//   capital pendiente se calcula solo a cualquier fecha (hip_pendienteEn).
+// - La tarjeta enseña la hipoteca ENTERA; en el patrimonio resta solo la
+//   parte de Patry (miPct, 50 %), también hacia atrás en el Histórico
+//   (ph_deuda), sin tocar las fotos guardadas.
+// - Tesorería: cada mes sale "tu parte" de la cuota (miCuota) y el seguro de
+//   hogar al renovar; se ignoran las entradas manuales que digan "hipoteca".
+// - Saldo de la cuenta conjunta (de la mujer de Patry, NO suma al
+//   patrimonio): cubre su parte (cuota − miCuota) mientras dure.
+// - Pendientes: el saldo se acaba en ≤ 3 meses; seguro de hogar sin fecha o
+//   a punto de renovar (al renovar pregunta de dónde se pagó).
+// ═══════════════════════════════════════════════════════════════════════
+var _hipAbierto = {};
+function hip_load(emp) { return emp ? fin_loadEmpresa('fin:hipotecas', emp) : fin_load('fin:hipotecas'); }
+function hip_save(l) { fin_save('fin:hipotecas', l); }
+function hip_n(v) { return Math.round((parseFloat(v) || 0) * 100) / 100; }
+function hip_ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+// Fecha de la cuota k (0 = primera). Si la primera cae en último día de mes, todas a fin de mes.
+function hip_fechaCuota(h, k) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(h.primera || ''); if (!m) return null;
+  var y = +m[1], mo = +m[2] - 1 + k, d = +m[3];
+  var finMes = d === new Date(+m[1], +m[2], 0).getDate();
+  var yy = y + Math.floor(mo / 12), mm = ((mo % 12) + 12) % 12;
+  var ult = new Date(yy, mm + 1, 0).getDate();
+  return hip_ymd(new Date(yy, mm, finMes ? ult : Math.min(d, ult), 12));
+}
+// Cuadro de amortización: [{fecha, interes, capital, pendiente}]
+function hip_cuadro(h) {
+  if (h._cuadroCache && h._cuadroKey === JSON.stringify([h.capitalInicial, h.tipo, h.numCuotas, h.primera, h.cuota])) return h._cuadroCache;
+  var P = hip_n(h.capitalInicial), n = parseInt(h.numCuotas, 10) || 0, r = (parseFloat(h.tipo) || 0) / 1200, out = [];
+  if (!(P > 0) || !(n > 0) || !hip_fechaCuota(h, 0)) return out;
+  var A = hip_n(h.cuota) || hip_n(r > 0 ? P * r / (1 - Math.pow(1 + r, -n)) : P / n), pend = P;
+  for (var k = 0; k < n && pend > 0.004; k++) {
+    var i = hip_n(pend * r), c = (k === n - 1) ? pend : hip_n(Math.min(pend, A - i));
+    pend = hip_n(pend - c); out.push({ fecha: hip_fechaCuota(h, k), interes: i, capital: c, cuota: hip_n(i + c), pendiente: Math.max(0, pend) });
+  }
+  try { Object.defineProperty(h, '_cuadroCache', { value: out, enumerable: false, configurable: true, writable: true }); Object.defineProperty(h, '_cuadroKey', { value: JSON.stringify([h.capitalInicial, h.tipo, h.numCuotas, h.primera, h.cuota]), enumerable: false, configurable: true, writable: true }); } catch (e) {}
+  return out;
+}
+// Capital pendiente a una fecha (cuotas pagadas hasta ese día incluido). Antes de la firma (un mes antes de la 1.ª cuota): 0.
+function hip_pendienteEn(h, f) {
+  var C = hip_cuadro(h); if (!C.length) return 0;
+  var firma = hip_fechaCuota(h, -1); if (f < firma) return 0;
+  var p = hip_n(h.capitalInicial);
+  for (var i = 0; i < C.length && C[i].fecha <= f; i++) p = C[i].pendiente;
+  return p;
+}
+function hip_activas(emp) { return hip_load(emp).filter(function(h) { return h && !h.deleted; }); }
+// Parte de las deudas de la empresa a una fecha (lo que resta en el patrimonio).
+function hip_deudaMia(f, emp) {
+  emp = emp || fin_emp(); if (emp !== 'patricio') return 0;
+  var t = 0; try { hip_activas(emp).forEach(function(h) { t += hip_pendienteEn(h, f) * (h.miPct == null || h.miPct === '' ? 50 : parseFloat(h.miPct)) / 100; }); } catch (e) {}
+  return hip_n(t);
+}
+function hip_estado(h, hoy) {
+  hoy = hoy || _fechaHoyLocal();
+  var C = hip_cuadro(h), pag = C.filter(function(x) { return x.fecha <= hoy; }), quedan = C.length - pag.length;
+  var pend = hip_pendienteEn(h, hoy), P = hip_n(h.capitalInicial), anio = hoy.slice(0, 4);
+  var intAnio = pag.filter(function(x) { return x.fecha.slice(0, 4) === anio; }).reduce(function(s, x) { return s + x.interes; }, 0);
+  var cuota = hip_n(h.cuota) || (C[0] ? C[0].cuota : 0), mia = hip_n(h.miCuota) || hip_n(cuota / 2);
+  return { pend: pend, mia: hip_n(pend * (h.miPct == null || h.miPct === '' ? 50 : parseFloat(h.miPct)) / 100), pct: P > 0 ? Math.round((P - pend) / P * 100) : 0, quedan: quedan,
+    ultima: C.length ? C[C.length - 1].fecha : '', intAnio: hip_n(intAnio), cuota: cuota, miCuota: mia, otro: hip_n(cuota - mia), proxima: (C.filter(function(x) { return x.fecha > hoy; })[0] || {}).fecha || '' };
+}
+// Saldo de la cuenta conjunta: desde la fecha del saldo, cada cuota resta (cuota − miCuota)
+// y los movimientos apuntados (p. ej. el seguro de hogar pagado del saldo).
+function hip_saldo(h, hoy) {
+  hoy = hoy || _fechaHoyLocal();
+  if (!(h.saldoImporte > 0 || h.saldoImporte === 0) || !h.saldoFecha) return null;
+  var E = hip_estado(h, hoy), s = hip_n(h.saldoImporte), C = hip_cuadro(h), movs = (h.saldoMovs || []).filter(function(m) { return m && !m.deleted && m.fecha > h.saldoFecha; });
+  var neto = hip_n(E.miCuota - E.cuota); // lo que baja el saldo cada cuota (la parte del otro titular)
+  var hoyS = s, ultimaCubierta = '', meses = 0, agotado = false, sim = s, primeraNo = '';
+  var ev = C.filter(function(x) { return x.fecha > h.saldoFecha; }).map(function(x) { return { f: x.fecha, d: neto, c: true }; }).concat(movs.map(function(m) { return { f: m.fecha, d: -hip_n(m.importe) }; })).sort(function(a, b) { return a.f < b.f ? -1 : a.f > b.f ? 1 : 0; });
+  ev.forEach(function(e) {
+    if (e.f <= hoy) { hoyS = hip_n(hoyS + e.d); sim = hoyS; return; }
+    if (agotado) return;
+    if (e.c) { if (sim + e.d < -0.005) { agotado = true; primeraNo = e.f; return; } sim = hip_n(sim + e.d); meses++; ultimaCubierta = e.f; }
+    else sim = hip_n(sim + e.d);
+  });
+  return { hoy: Math.max(0, hoyS), meses: meses, ultima: ultimaCubierta, primeraNo: primeraNo, otro: hip_n(-neto) };
+}
+var HIP_MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+function hip_mesTxt(f) { var p = String(f || '').split('-'); return p.length >= 2 ? HIP_MES[parseInt(p[1], 10) - 1] + ' ' + p[0] : ''; }
+function hip_render() {
+  var sec = document.getElementById('fin-hipotecas-section'), cont = document.getElementById('fin-hipotecas-lista'); if (!sec || !cont) return;
+  if (fin_emp() !== 'patricio') { sec.style.display = 'none'; return; }
+  var L = hip_activas('patricio'), adm = getRol() === 'admin';
+  if (!L.length && !adm) { sec.style.display = 'none'; return; }
+  sec.style.display = '';
+  var h = '';
+  if (!L.length) h += '<div style="font-size:12.5px;color:var(--text-secondary);text-align:center;padding:10px 0;">Sin hipotecas ni deudas. Pulsa ＋ para apuntar una.</div>';
+  L.forEach(function(x) { h += hip_htmlTarjeta(x, adm); });
+  cont.innerHTML = h;
+  var tot = L.reduce(function(s, x) { return s + hip_estado(x).mia; }, 0), te = document.getElementById('fin-hipotecas-total'), tv = document.getElementById('fin-hipotecas-total-val');
+  if (te && tv) { te.style.display = (tot > 0 && L.length > 1) ? 'flex' : 'none'; tv.textContent = 'Resta en tu patrimonio: −' + fin_fmt(tot); } // 02/12/2026: con una sola hipoteca ya lo dice la tarjeta
+}
+function hip_htmlTarjeta(x, adm) {
+  var E = hip_estado(x), S = hip_saldo(x), id = x.id;
+  var kp = function(t, v) { return '<div style="background:rgba(255,255,255,.04);border-radius:9px;padding:6px 3px;text-align:center;"><div style="font-size:9.5px;color:var(--text-secondary);letter-spacing:.4px;">' + t + '</div><b style="font-size:13.5px;">' + v + '</b></div>'; };
+  var kv = function(a, b, col) { return '<div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;padding:5px 0;border-top:1px solid rgba(255,255,255,.06);"><span style="color:var(--text-secondary);">' + a + '</span><span style="text-align:right;' + (col ? 'color:' + col + ';' : 'color:var(--silver-bright);') + '">' + b + '</span></div>'; };
+  var pctMio = x.miPct == null || x.miPct === '' ? 50 : parseFloat(x.miPct);
+  var h = '<div style="background:var(--navy-card);border:1px solid var(--border);border-radius:12px;padding:11px;margin-bottom:10px;">'
+    + '<div style="display:flex;align-items:center;gap:8px;">' + (adm ? '<span onclick="hip_editar(\'' + id + '\')" style="color:#5b8dee;cursor:pointer;">✎</span>' : '')
+    + '<div style="flex:1;text-align:center;font-size:13.5px;font-weight:700;color:var(--silver-bright);">🏦 ' + sib_esc(x.nombre || 'Hipoteca') + (x.banco ? ' · ' + sib_esc(x.banco) : '') + '</div>'
+    + (adm ? '<span onclick="hip_borrar(\'' + id + '\')" style="color:#e57373;cursor:pointer;">✕</span>' : '') + '</div>';
+  if (!hip_cuadro(x).length) return h + '<div style="font-size:12px;color:#e0a23a;text-align:center;margin-top:8px;">Faltan datos (capital inicial, tipo, nº de cuotas y fecha de la 1.ª cuota). Pulsa ✎.</div></div>';
+  h += '<div style="text-align:center;margin-top:8px;"><div style="font-size:9.5px;letter-spacing:1px;color:var(--text-secondary);">QUEDA POR PAGAR (TOTAL)</div><div style="font-size:22px;font-weight:700;color:#e57373;font-family:\'Rajdhani\',sans-serif;">' + fin_fmt(E.pend) + '</div>'
+    + '<div style="font-size:11.5px;color:var(--text-secondary);">Tu parte (' + String(pctMio).replace('.', ',') + ' %): <b style="color:#e57373;">' + fin_fmt(E.mia) + '</b> · resta en tu patrimonio</div></div>'
+    + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:9px;">' + kp('CUOTA MENSUAL', fin_fmt(E.cuota)) + kp('TU PARTE', fin_fmt(E.miCuota)) + kp('TIPO', (x.tipoFijo === false ? 'Variable ' : 'Fijo ') + (parseFloat(x.tipo) || 0).toFixed(2).replace('.', ',') + ' %') + kp('ÚLTIMA CUOTA', rinf_fecha(E.ultima)) + '</div>'
+    + '<div style="height:7px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden;margin:10px 0 3px;"><i style="display:block;height:100%;width:' + E.pct + '%;background:var(--accent-green);"></i></div>'
+    + '<div style="font-size:11.5px;color:var(--text-secondary);text-align:center;margin-bottom:4px;">Pagado el ' + E.pct + ' % de ' + fin_fmt(x.capitalInicial) + ' · quedan ' + E.quedan + ' cuota' + (E.quedan === 1 ? '' : 's') + '</div>'
+    + kv('Cargo', (hip_fechaCuota(x, 0) && hip_fechaCuota(x, 0).slice(8) === String(new Date(+x.primera.slice(0, 4), +x.primera.slice(5, 7), 0).getDate()) ? 'Último día de cada mes' : 'Día ' + parseInt(String(x.primera).slice(8), 10) + ' de cada mes') + (x.cuentaCargo ? ' · ' + sib_esc(x.cuentaCargo) : ''))
+    + kv('Intereses pagados en ' + _fechaHoyLocal().slice(0, 4), fin_fmt(E.intAnio));
+  if (x.bonificaciones) h += kv('Bonificada por', sib_esc(x.bonificaciones));
+  if (x.seguroVida) h += kv('Seguro de vida', sib_esc(x.seguroVida), 'var(--accent-green)');
+  if (numES(x.hogarPrima) > 0 || x.hogarRenov) h += kv('Seguro de hogar', (numES(x.hogarPrima) > 0 ? fin_fmt(x.hogarPrima) + '/año' : '') + (x.hogarRenov ? ' · renueva ' + rinf_fecha(x.hogarRenov) : ' · <span style="color:#e0a23a;">sin fecha</span>'));
+  if (S) {
+    h += '<div style="background:rgba(0,0,0,.18);border-radius:10px;padding:9px;margin-top:9px;text-align:center;">'
+      + '<div style="font-size:9.5px;letter-spacing:1px;color:var(--text-secondary);">' + sib_esc(x.saldoTitulo || 'SALDO DE LA CUENTA CONJUNTA').toUpperCase() + '</div>'
+      + '<div style="font-size:18px;font-weight:700;color:var(--accent-green);">' + fin_fmt(S.hoy) + '</div>'
+      + '<div style="font-size:11.5px;color:var(--silver-mid);line-height:1.4;">' + (S.meses > 0 ? 'Cubre ' + sib_esc(x.saldoQuien || 'la otra parte') + ' (' + fin_fmt(S.otro) + ') <b style="color:var(--silver-bright);">' + S.meses + ' mes' + (S.meses === 1 ? '' : 'es') + '</b>: hasta la cuota de <b style="color:var(--silver-bright);">' + hip_mesTxt(S.ultima) + '</b>' : '<span style="color:#e0a23a;">El saldo ya no cubre la siguiente cuota</span>') + '</div>'
+      + '<div style="font-size:10.5px;color:var(--text-secondary);margin-top:2px;">Estimado desde el saldo del ' + rinf_fecha(x.saldoFecha) + ' · no suma a tu patrimonio</div>'
+      + (adm ? '<div onclick="hip_saldoEditar(\'' + id + '\')" style="font-size:12px;color:#5b8dee;cursor:pointer;margin-top:5px;">✎ Actualizar saldo</div>' : '') + '</div>';
+  }
+  var ab = !!_hipAbierto[id];
+  h += '<div onclick="_hipAbierto[\'' + id + '\']=!_hipAbierto[\'' + id + '\'];hip_render()" style="border:1px solid rgba(91,141,238,.5);border-radius:9px;padding:7px;text-align:center;font-size:12px;font-weight:700;color:#8fb0f5;cursor:pointer;margin-top:9px;">' + (ab ? 'Ocultar cuadro' : 'Ver cuadro de amortización') + '</div>';
+  if (ab) {
+    var C = hip_cuadro(x), hoy = _fechaHoyLocal(), porAnio = {};
+    C.forEach(function(c) { var y = c.fecha.slice(0, 4); var o = porAnio[y] = porAnio[y] || { int: 0, cap: 0, fin: 0 }; o.int += c.interes; o.cap += c.capital; o.fin = c.pendiente; });
+    h += '<div style="margin-top:8px;font-size:12px;"><div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:4px;color:var(--text-secondary);font-size:10.5px;font-weight:700;text-align:right;"><span style="text-align:left;">AÑO</span><span>INTERESES</span><span>CAPITAL</span><span>QUEDA</span></div>'
+      + Object.keys(porAnio).map(function(y) { var o = porAnio[y]; return '<div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:4px;text-align:right;padding:4px 0;border-top:1px solid rgba(255,255,255,.05);' + (y === hoy.slice(0, 4) ? 'color:var(--accent-gold);' : '') + '"><span style="text-align:left;">' + y + '</span><span>' + fin_fmt(o.int) + '</span><span>' + fin_fmt(o.cap) + '</span><span>' + fin_fmt(o.fin) + '</span></div>'; }).join('') + '</div>';
+    if (x.notas) h += '<div style="font-size:12px;color:var(--silver-dim);margin-top:7px;white-space:pre-wrap;">' + sib_esc(x.notas) + '</div>';
+    if (x.docUrl) h += '<div style="text-align:center;margin-top:6px;"><a href="' + sib_esc(x.docUrl) + '" target="_blank" style="font-size:12px;color:#5b8dee;">📄 Escritura / documentos</a></div>';
+  }
+  return h + '</div>';
+}
+var HIP_CAMPOS = [
+  ['nombre', 'NOMBRE (ej.: Hipoteca vivienda)', 't'], ['banco', 'BANCO', 't'],
+  ['capitalInicial', 'CAPITAL INICIAL', 'e'], ['tipo', 'TIPO DE INTERÉS (%)', 'p'],
+  ['numCuotas', 'Nº TOTAL DE CUOTAS (meses)', 'n'], ['primera', 'FECHA DE LA 1.ª CUOTA', 'd'],
+  ['cuota', 'CUOTA MENSUAL (la del banco)', 'e'], ['miCuota', 'TU PARTE DE LA CUOTA (lo que pones tú)', 'e'],
+  ['miPct', 'TU PARTE DE LA DEUDA (%)', 'p'], ['cuentaCargo', 'CUENTA DE CARGO (solo el nombre, ej.: Cuenta Sabadell)', 't'],
+  ['bonificaciones', 'BONIFICADA POR (ej.: Seguro de vida + hogar)', 't'], ['seguroVida', 'SEGURO DE VIDA (ej.: Financiado · todo el plazo · la cancela)', 't'],
+  ['hogarPrima', 'SEGURO DE HOGAR: PRIMA ANUAL', 'e'], ['hogarRenov', 'SEGURO DE HOGAR: PRÓXIMA RENOVACIÓN', 'd'],
+  ['saldoTitulo', 'SALDO: TÍTULO (ej.: Saldo regalos de boda (de tu mujer))', 't'], ['saldoQuien', 'SALDO: A QUIÉN CUBRE (ej.: la parte de tu mujer)', 't'],
+  ['saldoImporte', 'SALDO DE LA CUENTA CONJUNTA', 'e'], ['saldoFecha', 'FECHA DE ESE SALDO', 'd'],
+  ['docUrl', 'ENLACE A LA ESCRITURA (Drive, opcional)', 't'], ['notas', 'NOTAS', 'a']
+];
+function hip_nuevo() { hip_editar(''); }
+function hip_editar(id) {
+  if (bloqueaSiViewer('Apuntar una hipoteca')) return;
+  var x = id ? hip_activas('patricio').filter(function(z) { return z.id === id; })[0] : null; x = x || { miPct: 50 };
+  var h = '<div style="text-align:center;font-family:\'Rajdhani\',sans-serif;font-size:16px;font-weight:700;letter-spacing:1px;color:var(--silver-bright);">🏦 ' + (id ? 'HIPOTECA' : 'NUEVA HIPOTECA O DEUDA') + '</div>';
+  HIP_CAMPOS.forEach(function(c) {
+    var k = c[0], v = x[k] == null ? '' : x[k], inp;
+    if (c[2] === 'e') inp = '<input id="hip-' + k + '" inputmode="decimal" onfocus="focusInputEl(this)" onblur="fmtInputEl(this)" value="' + (v !== '' && numES(v) ? fmtGlobal(hip_n(v)) : '') + '" style="' + PRS_INP + '">';
+    else if (c[2] === 'p') inp = '<input id="hip-' + k + '" inputmode="decimal" value="' + (v !== '' ? String(v).replace('.', ',') : '') + '" style="' + PRS_INP + '">';
+    else if (c[2] === 'n') inp = '<input id="hip-' + k + '" inputmode="numeric" value="' + sib_esc(v) + '" style="' + PRS_INP + '">';
+    else if (c[2] === 'd') inp = '<input id="hip-' + k + '" type="date" value="' + sib_esc(v) + '" style="' + PRS_INP + '-webkit-appearance:none;appearance:none;">';
+    else if (c[2] === 'a') inp = '<textarea id="hip-' + k + '" rows="3" style="' + PRS_INP + 'text-align:left;resize:vertical;">' + sib_esc(v) + '</textarea>';
+    else inp = '<input id="hip-' + k + '" value="' + sib_esc(v) + '" style="' + PRS_INP + '">';
+    h += prs_lbl(c[1]) + inp;
+  });
+  h += '<div style="font-size:11px;color:var(--text-secondary);text-align:center;margin-top:10px;line-height:1.4;">El capital pendiente se calcula solo con el cuadro de amortización. No pongas números de cuenta ni de póliza.</div>';
+  prs_capa(h + prs_botones('hip_guardar(\'' + (id || '') + '\')'));
+}
+function hip_guardar(id) {
+  if (bloqueaSiViewer('Apuntar una hipoteca')) return;
+  var g = function(k) { var e = document.getElementById('hip-' + k); return e ? e.value.trim() : ''; };
+  var l = hip_load(), x = id ? l.filter(function(z) { return z && z.id === id; })[0] : null;
+  var cap = parseFmtGlobal(g('capitalInicial')) || 0, n = parseInt(g('numCuotas'), 10) || 0, tipo = parseFloat(g('tipo').replace(',', '.'));
+  if (!g('nombre') || !(cap > 0) || !(n > 0) || isNaN(tipo) || !g('primera')) { avisar('Pon al menos el nombre, el capital inicial, el tipo, el nº de cuotas y la fecha de la 1.ª cuota.'); return; }
+  if (!x) { x = { id: 'hip_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), saldoMovs: [], creado: new Date().toISOString() }; l.push(x); }
+  HIP_CAMPOS.forEach(function(c) {
+    var k = c[0], v = g(k);
+    if (c[2] === 'e') x[k] = v === '' ? '' : hip_n(parseFmtGlobal(v));
+    else if (c[2] === 'p') x[k] = v === '' ? '' : parseFloat(v.replace(',', '.'));
+    else if (c[2] === 'n') x[k] = v === '' ? '' : parseInt(v, 10);
+    else x[k] = v;
+  });
+  x.updatedAt = new Date().toISOString(); hip_save(l); prs_cerrarCapa(); hip_refrescar();
+}
+function hip_borrar(id) {
+  if (bloqueaSiViewer('Borrar una hipoteca')) return;
+  showConfirm('🗑️', '¿Borrar la hipoteca?', 'Deja de restar en tu patrimonio y en el Histórico.', [
+    { label: 'Cancelar', cls: 'c', fn: function() {} },
+    { label: 'Borrar', cls: 'r', fn: function() { var l = hip_load(), x = l.filter(function(z) { return z && z.id === id; })[0]; if (!x) return; x.deleted = true; x.updatedAt = new Date().toISOString(); hip_save(l); hip_refrescar(); } }
+  ]);
+}
+function hip_saldoEditar(id) {
+  if (bloqueaSiViewer('Actualizar el saldo')) return;
+  var x = hip_activas('patricio').filter(function(z) { return z.id === id; })[0]; if (!x) return;
+  prs_capa('<div style="text-align:center;font-family:\'Rajdhani\',sans-serif;font-size:16px;font-weight:700;letter-spacing:1px;color:var(--silver-bright);">✎ SALDO DE LA CUENTA CONJUNTA</div>'
+    + prs_lbl('SALDO QUE DICE EL BANCO') + '<input id="hip-s-imp" inputmode="decimal" onfocus="focusInputEl(this)" onblur="fmtInputEl(this)" style="' + PRS_INP + '">'
+    + prs_lbl('FECHA') + '<input id="hip-s-fec" type="date" value="' + _fechaHoyLocal() + '" style="' + PRS_INP + '-webkit-appearance:none;appearance:none;">'
+    + prs_botones('hip_saldoGuardar(\'' + id + '\')'));
+}
+function hip_saldoGuardar(id) {
+  var imp = parseFmtGlobal((document.getElementById('hip-s-imp') || {}).value || ''), f = (document.getElementById('hip-s-fec') || {}).value || '';
+  if (!(imp >= 0) || !f || (document.getElementById('hip-s-imp') || {}).value === '') { avisar('Pon el saldo y la fecha.'); return; }
+  var l = hip_load(), x = l.filter(function(z) { return z && z.id === id; })[0]; if (!x) return;
+  x.saldoImporte = hip_n(imp); x.saldoFecha = f; x.updatedAt = new Date().toISOString(); hip_save(l); prs_cerrarCapa(); hip_refrescar();
+}
+// Seguro de hogar renovado: ¿de dónde se pagó? Del saldo → se resta del saldo; de tu cuenta → nada más. En los dos casos pasa a la renovación siguiente.
+function hip_hogarPagado(id) {
+  var x = hip_activas('patricio').filter(function(z) { return z.id === id; })[0]; if (!x) return;
+  var sig = function() { var p = String(x.hogarRenov).split('-'); return (parseInt(p[0], 10) + 1) + '-' + p[1] + '-' + p[2]; };
+  var hecho = function(delSaldo) {
+    var l = hip_load(), z = l.filter(function(q) { return q && q.id === id; })[0]; if (!z) return;
+    if (delSaldo) { z.saldoMovs = z.saldoMovs || []; z.saldoMovs.push({ id: 'm' + Date.now().toString(36), fecha: z.hogarRenov, importe: hip_n(z.hogarPrima), concepto: 'Seguro de hogar' }); }
+    z.hogarRenov = sig(); z.updatedAt = new Date().toISOString(); hip_save(l); hip_refrescar();
+  };
+  showConfirm('🏠', 'Seguro de hogar (' + fin_fmt(x.hogarPrima) + ')', '¿De dónde se pagó la renovación del ' + rinf_fecha(x.hogarRenov) + '?', [
+    { label: 'Cancelar', cls: 'c', fn: function() {} },
+    { label: 'Del saldo de la conjunta', cls: 'g', fn: function() { hecho(true); } },
+    { label: 'De mi cuenta', cls: 'g', fn: function() { hecho(false); } }
+  ]);
+}
+function hip_refrescar() { hip_render(); try { fin_calcPatrimonio(); } catch (e) {} try { fin_patHist_render(); } catch (e) {} try { tes_render(); } catch (e) {} try { pend_render(); } catch (e) {} }
+function hip_avisosPend() {
+  var out = [], hoy = _fechaHoyLocal();
+  try {
+    hip_activas('patricio').forEach(function(x) {
+      if (!hip_cuadro(x).length) return;
+      var nom = (x.nombre || 'Hipoteca') + (x.banco ? ' ' + x.banco : '');
+      if (numES(x.hogarPrima) > 0 && !x.hogarRenov) out.push({ icon: '🏠', t: 'Seguro de hogar de la ' + nom + ': falta la fecha de renovación', s: 'Finanzas → Hipotecas → ✎', accion: 'hipoteca', empresa: 'patricio' });
+      if (x.hogarRenov) {
+        var d = Math.round((new Date(x.hogarRenov + 'T12:00:00') - new Date(hoy + 'T12:00:00')) / 86400000);
+        if (d <= 15) out.push({ icon: '🏠', t: d > 0 ? 'Seguro de hogar de la ' + nom + ': renueva en ' + d + ' día' + (d === 1 ? '' : 's') : 'Seguro de hogar de la ' + nom + ' renovado: ¿de dónde se pagó?', s: fin_fmt(x.hogarPrima) + ' · bonifica la hipoteca: no lo des de baja', accion: 'hip_hogar', hipId: x.id, empresa: 'patricio', dias: d });
+      }
+      var S = hip_saldo(x);
+      if (S && S.ultima) {
+        var m = (parseInt(S.ultima.slice(0, 4), 10) - parseInt(hoy.slice(0, 4), 10)) * 12 + parseInt(S.ultima.slice(5, 7), 10) - parseInt(hoy.slice(5, 7), 10);
+        if (m <= 3) out.push({ icon: '🏦', t: 'El saldo de la ' + nom + ' se acaba: cubre hasta la cuota de ' + hip_mesTxt(S.ultima), s: 'Desde ' + hip_mesTxt(S.primeraNo || '') + ' hay que ingresar ' + fin_fmt(S.otro) + ' más cada mes', accion: 'hipoteca', empresa: 'patricio' });
+      } else if (S && !S.ultima && S.primeraNo) out.push({ icon: '🏦', t: 'El saldo de la ' + nom + ' ya no cubre la siguiente cuota', s: 'Hay que ingresar ' + fin_fmt(S.otro) + ' más cada mes', accion: 'hipoteca', empresa: 'patricio' });
+    });
+  } catch (e) {}
+  return out;
+}
+function hip_irA() { try { localStorage.setItem('patrimer:empresa', 'patricio'); } catch (e) {} showModule('finanzas'); setTimeout(function() { var s = document.getElementById('fin-hipotecas-section'); if (s) { if (fin_seccionColapsada('hipotecas')) fin_toggleSeccion('hipotecas'); s.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, 300); }
+// Histórico: deuda (parte de Patry) a la fecha de una foto. Las fotos guardan el patrimonio bruto.
+function ph_fechaFoto(r) { return (r && r.fecha && String(r.fecha).slice(0, 7) === r.id) ? String(r.fecha).slice(0, 10) : (r && r.id ? r.id + '-01' : ''); }
+function ph_deuda(r, emp) { try { return hip_deudaMia(ph_fechaFoto(r), emp || fin_emp()); } catch (e) { return 0; } }
+function ph_total(r, emp) { return numES(r.total) - ph_deuda(r, emp); }
+
+// ═══════════════════════════════════════════════════════════════════════
+// 02/12/2026 (Patry): ETAPAS DEL GRÁFICO DEL HISTÓRICO. Cada etapa tiene un
+// nombre y el mes en que empieza; dura hasta que empieza la siguiente. Cada
+// una se pinta de un color (azul, ámbar, verde…). Sin etapas, el gráfico se
+// ve como siempre (gris = aproximado). Datos: 'fin:hist_etapas:<empresa>'.
+// ═══════════════════════════════════════════════════════════════════════
+var PH_ETAPA_COL = ['#8fa3c8', '#e0a040', '#5fb88a', '#5bb8d6', '#d9a3c0', '#c8b46e'];
+function ph_etapas(emp) { var l = []; try { l = fin_loadEmpresa('fin:hist_etapas', emp || fin_emp()) || []; } catch (e) {} return l.filter(function(x) { return x && !x.deleted && x.nombre; }).sort(function(a, b) { return String(a.desde || '').localeCompare(String(b.desde || '')); }); }
+function ph_etapaDe(E, id) { var ix = -1; E.forEach(function(x, i) { if (!x.desde || String(x.desde) <= String(id)) ix = i; }); return ix; }
+function ph_etapasEditar() {
+  if (bloqueaSiViewer('Cambiar las etapas del gráfico')) return;
+  var E = ph_etapas(), filas = E.concat([{}, {}]).slice(0, Math.max(3, E.length + 1));
+  var h = '<div style="text-align:center;font-family:\'Rajdhani\',sans-serif;font-size:16px;font-weight:700;letter-spacing:1px;color:var(--silver-bright);">🎨 ETAPAS DEL GRÁFICO</div>'
+    + '<div style="font-size:11.5px;color:var(--text-secondary);text-align:center;margin:6px 0 4px;line-height:1.4;">Cada etapa empieza en un mes y dura hasta la siguiente. Deja vacío el nombre para quitarla. La primera puede no tener fecha (desde el principio).</div>';
+  filas.forEach(function(x, i) {
+    h += '<div style="display:grid;grid-template-columns:14px 1fr 120px;gap:6px;align-items:center;margin-top:8px;"><span style="width:12px;height:12px;border-radius:3px;background:' + PH_ETAPA_COL[i % PH_ETAPA_COL.length] + ';"></span>'
+      + '<input id="phe-n' + i + '" placeholder="Nombre" value="' + sib_esc(x.nombre || '') + '" style="' + PRS_INP + '">'
+      + '<input id="phe-d' + i + '" type="month" value="' + sib_esc(x.desde || '') + '" style="' + PRS_INP + '-webkit-appearance:none;appearance:none;"></div>';
+  });
+  prs_capa(h + prs_botones('ph_etapasGuardar(' + filas.length + ')'));
+}
+function ph_etapasGuardar(n) {
+  var emp = fin_emp(), viejas = fin_loadEmpresa('fin:hist_etapas', emp) || [], ahora = new Date().toISOString(), nuevas = [];
+  for (var i = 0; i < n; i++) { var nm = ((document.getElementById('phe-n' + i) || {}).value || '').trim(), d = (document.getElementById('phe-d' + i) || {}).value || ''; if (nm) nuevas.push({ nombre: nm, desde: d }); }
+  viejas.forEach(function(v) { if (v && !v.deleted) { v.deleted = true; v.updatedAt = ahora; } });
+  nuevas.forEach(function(x, i) { viejas.push({ id: 'phe_' + Date.now().toString(36) + i, nombre: x.nombre, desde: x.desde, updatedAt: ahora }); });
+  fin_save('fin:hist_etapas', viejas); prs_cerrarCapa(); fin_patHist_render();
+}
+
+// ═══════════════════════════════════════════════════════════════════════
 // 15/11/2026 (Patry, revisión de datos repetidos D2/D4/D6): piezas únicas.
 // Antes cada pantalla repetía estas cuentas a su manera (11 copias de las
 // posiciones de acciones, varias de Urbanitae y del valor de cada piso).
@@ -23377,8 +23684,9 @@ function fin_patrimonioCalc(emp) {
     var prestamos = prs_capitalPendiente();
     var inmob = inm_patrimonioInmobiliario(emp);
     var financiero = cuentas + fondos + acciones + urbanitae + prestamos;
+    var deudas = 0; try { deudas = hip_deudaMia(_fechaHoyLocal(), emp); } catch (eH) {} // 02/12/2026: hipoteca (tu parte)
     return { emp: emp, cuentas: cuentas, fondos: fondos, acciones: acciones, urbanitae: urbanitae, prestamos: prestamos,
-      inmob: inmob, financiero: financiero, total: financiero + inmob.total, igc: emp === 'patrimer' ? fin_igcValor() : 0 };
+      inmob: inmob, financiero: financiero, deudas: deudas, total: financiero + inmob.total - deudas, igc: emp === 'patrimer' ? fin_igcValor() : 0 };
   } finally { window._finEmpForzada = prev; }
 }
 function fin_calcPatrimonio() {
@@ -23394,6 +23702,7 @@ function fin_calcPatrimonio() {
     // reparto — Financiero / Inmuebles y, debajo, los apartados financieros
     // de mayor a menor (barra + lista con % sobre lo financiero).
     rowsEl.innerHTML = fin_repartoHtml(cuentas, fondos, acciones, urbanitae, inmob.total, prestamos) +
+      (P.deudas > 0 ? '<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 0 2px;margin-top:6px;border-top:1px solid var(--border);font-size:13px;"><span style="color:var(--silver-bright);">🏦 Hipoteca (tu parte)</span><b style="color:#e57373;">−' + fin_fmt(P.deudas) + '</b></div><div style="font-size:10.5px;color:var(--text-secondary);text-align:center;">El total de arriba ya la descuenta (patrimonio neto)</div>' : '') + // 02/12/2026
       (empresaActivaFin === 'patrimer' ? fin_igcFilaHtml(total, igc) : '');
   }
   var notaEl = document.getElementById('fin-patrimonio-nota');
@@ -23579,8 +23888,9 @@ function fin_patHist_render() {
   var difPorId = {};
   var totalAnterior = null;
   ordenada.forEach(function(r) {
-    difPorId[r.id] = totalAnterior !== null ? (r.total - totalAnterior) : null;
-    totalAnterior = r.total;
+    var _tn = ph_total(r); // 02/12/2026: neto de hipoteca
+    difPorId[r.id] = totalAnterior !== null ? (_tn - totalAnterior) : null;
+    totalAnterior = _tn;
   });
   var html = '';
   ordenada.slice().reverse().forEach(function(r) {
@@ -23591,8 +23901,9 @@ function fin_patHist_render() {
     html += '<div class="fin-card">';
     html += '<div class="fin-card-top">';
     html += '<div><div class="fin-card-nombre">' + fin_patHist_fechaCorta(r) + (r.estimada ? ' <span style="font-size:10px;color:var(--accent-amber);border:1px solid var(--accent-amber);border-radius:6px;padding:0 5px;">estimada</span>' : '') + '</div>';
-    html += '<div class="fin-card-sub">Liquidez ' + fin_fmt(r.liquidez) + ' · Invertido ' + fin_fmt(r.invertido) + ' · Inmobiliario ' + fin_fmt(r.inmobiliario) + '</div></div>';
-    html += '<div class="fin-card-saldo">' + fin_fmt(r.total) + '</div></div>';
+    var _dR = ph_deuda(r);
+    html += '<div class="fin-card-sub">Liquidez ' + fin_fmt(r.liquidez) + ' · Invertido ' + fin_fmt(r.invertido) + ' · Inmobiliario ' + fin_fmt(r.inmobiliario) + (_dR > 0 ? ' · Hipoteca −' + fin_fmt(_dR) : '') + '</div></div>';
+    html += '<div class="fin-card-saldo">' + fin_fmt(numES(r.total) - _dR) + '</div></div>';
     // PUNTO 220: desglose por banco (si la foto lo tiene).
     if (r.bancos && r.bancos.length) {
       var partesB = r.bancos.filter(function(b) { return (b.liquidez || 0) + (b.invertido || 0) !== 0; }).map(function(b) {
@@ -23975,7 +24286,7 @@ function fin_patHist_rellenarHuecos() {
 // "Acciones" = acciones + fondos + planes (lo de bolsa). Urbanitae NO.
 // En las fotos: mercado = invertido − Urbanitae (las nuevas lo guardan aparte).
 function ph_mercado(r) { return (r && r.mercado != null) ? numES(r.mercado) : Math.max(0, numES(r && r.invertido) - numES(r && r.urbanitae)); }
-function ph_sinAcc(r) { return numES(r.total) - ph_mercado(r); }
+function ph_sinAcc(r) { return ph_total(r) - ph_mercado(r); } // 02/12/2026: neto de hipoteca
 function fin_patHist_filaDe(d) {
   var liq = d.bancos.reduce(function(s2, b) { return s2 + b.liquidez; }, 0);
   var inv = d.bancos.reduce(function(s2, b) { return s2 + b.invertido; }, 0) + d.urbanitae;
@@ -23999,6 +24310,7 @@ function ph_cambios(a, b, porBanco) {
     L.push({ n: 'Urbanitae', d: numES(b.urbanitae) - numES(a.urbanitae) });
     L.push({ n: 'Inmobiliario', d: numES(b.inmobiliario) - numES(a.inmobiliario) });
   }
+  try { var _dh = ph_deuda(a) - ph_deuda(b); if (Math.abs(_dh) >= 1) L.push({ n: 'Hipoteca', d: _dh }); } catch (e) {} // 02/12/2026: lo amortizado sube el neto
   return L.filter(function(x) { return Math.abs(x.d) >= 1; }).sort(function(x, y) { return Math.abs(y.d) - Math.abs(x.d); });
 }
 function ph_cambiosHtml(a, b, porBanco) {
@@ -24074,12 +24386,15 @@ function _phK(v) { return fmtGlobal(Math.round(v)); } // 261022_11 (Patry): cifr
 // ═══════════════════════════════════════════════════════════════════════
 function obj_load() { try { var o = JSON.parse(localStorage.getItem('fin:objetivo_patrimonio') || '{}'); return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {}; } catch (e) { return {}; } }
 function obj_de(emp) { var o = obj_load()[emp]; return (o && !o.deleted && numES(o.importe) > 0 && o.fecha) ? o : null; }
-function obj_valor(r, base) { return base === 'sinacc' ? ph_sinAcc(r) : numES(r.total); }
+function obj_valor(r, base) { return base === 'sinacc' ? ph_sinAcc(r) : ph_total(r); } // 02/12/2026: neto de hipoteca
 function obj_mesesEntre(a, b) { var pa = String(a).split('-'), pb = String(b).split('-'); return (parseInt(pb[0], 10) - parseInt(pa[0], 10)) * 12 + (parseInt(pb[1], 10) - parseInt(pa[1], 10)); }
 function obj_calc(emp, L) {
   var O = obj_de(emp); if (!O || !L || !L.length) return null;
   var ult = L[L.length - 1], hoy = obj_valor(ult, O.base), meta = numES(O.importe);
   var iniId = O.inicioId || ult.id, iniV = numES(O.inicioValor) || hoy, metaId = String(O.fecha).slice(0, 7);
+  // 02/12/2026: el punto de partida también neto de hipoteca (la foto de ese mes si existe)
+  var _fIni = L.filter(function(r) { return r.id === iniId; })[0];
+  if (_fIni) iniV = obj_valor(_fIni, O.base); else if (numES(O.inicioValor)) { try { iniV = numES(O.inicioValor) - hip_deudaMia(iniId + '-01', emp); } catch (e) {} }
   var total = Math.max(1, obj_mesesEntre(iniId, metaId)), pasados = Math.max(0, Math.min(total, obj_mesesEntre(iniId, ult.id)));
   var deberia = iniV + (meta - iniV) * pasados / total, restantes = Math.max(1, obj_mesesEntre(ult.id, metaId));
   var ref12 = null; L.forEach(function(r) { if (obj_mesesEntre(r.id, ult.id) >= 12 && (!ref12 || r.id > ref12.id)) ref12 = r; });
@@ -24210,8 +24525,8 @@ function res_datos(emp, id) {
   for (var i = 0; i < L.length; i++) if (L[i].id === id) ix = i;
   if (ix < 1) return null;
   var cur = L[ix], prev = L[ix - 1], X = res_mesAnterior(id), R = function(v) { return Math.round(v * 100) / 100; };
-  var D = { emp: emp, id: id, mes: X, cur: cur, prev: prev, total: numES(cur.total), dif: numES(cur.total) - numES(prev.total), estimada: !!(cur.estimada || prev.estimada) };
-  D.pct = numES(prev.total) ? D.dif / numES(prev.total) * 100 : 0;
+  var D = { emp: emp, id: id, mes: X, cur: cur, prev: prev, total: ph_total(cur, emp), dif: ph_total(cur, emp) - ph_total(prev, emp), estimada: !!(cur.estimada || prev.estimada) }; // 02/12/2026: neto de hipoteca
+  D.pct = ph_total(prev, emp) ? D.dif / ph_total(prev, emp) * 100 : 0;
   try { D.cambios = ph_cambios(prev, cur, false); } catch (e) { D.cambios = []; }
   try { D.obj = obj_calc(emp, L.slice(0, ix + 1)); } catch (e) { D.obj = null; }
   // ── Lo que entró y salió en el mes X
@@ -24387,6 +24702,7 @@ function inf_datosEmp(emp, fecha) {
     D.fechaTxt = '1 de ' + fin_patHist_nombreMes(u.id).toLowerCase() + (u.estimada ? ' (aproximado)' : '');
     var acc = ph_mercado(u);
     D.bloques = { inm: { total: R(u.inmobiliario), items: [] }, cue: { total: R(u.liquidez), items: [] }, fon: null, acc: { total: R(acc), items: [], txt: 'Fondos, planes y acciones' }, urb: { total: R(u.urbanitae), items: [] } };
+    var _dF = ph_deuda(u, emp); if (_dF > 0) D.bloques.deu = { total: -R(_dF), items: [{ t: 'Hipoteca (tu parte)', v: -R(_dF) }] }; // 02/12/2026
     D.foto = true;
     return D;
   }
@@ -24414,9 +24730,12 @@ function inf_datosEmp(emp, fecha) {
   // 13/11/2026: préstamos que he dado (capital que queda por devolver).
   var pre = []; window._finEmpForzada = emp; try { prs_load().forEach(function(p) { if (!p || p.deleted) return; var c = prs_calc(p); if (c.pendiente > 0) pre.push({ t: 'Préstamo a ' + (p.deudor || '') + (p.etiqueta ? ' (' + p.etiqueta + ')' : ''), v: c.pendiente, s: 'capital por devolver' }); }); } catch (e) {} finally { window._finEmpForzada = null; }
   D.bloques = { inm: { total: tot(inm), items: inm, conCompra: conCompra }, cue: { total: tot(cue), items: ord(cue) }, fon: { total: tot(fon), items: ord(fon) }, acc: { total: tot(acc), items: ord(acc) }, urb: { total: tot(urb), items: ord(urb) }, pre: { total: tot(pre), items: pre } };
+  // 02/12/2026: hipotecas (solo la parte de Patry, en negativo)
+  var deu = []; try { if (emp === 'patricio') hip_activas('patricio').forEach(function(x) { var E = hip_estado(x); if (E.mia > 0) deu.push({ t: (x.nombre || 'Hipoteca') + (x.banco ? ' · ' + x.banco : ''), v: -E.mia, s: 'tu parte de ' + fmtGlobal(E.pend.toFixed(2)) + ' €' }); }); } catch (e) {}
+  if (deu.length) D.bloques.deu = { total: tot(deu), items: deu };
   return D;
 }
-var INF_TIT = { inm: 'Inmuebles', cue: 'Cuentas y liquidez', fon: 'Fondos y planes', acc: 'Acciones', urb: 'Urbanitae', pre: 'Préstamos concedidos' };
+var INF_TIT = { inm: 'Inmuebles', cue: 'Cuentas y liquidez', fon: 'Fondos y planes', acc: 'Acciones', urb: 'Urbanitae', pre: 'Préstamos concedidos', deu: 'Hipotecas (tu parte)' };
 function inf_abrir() {
   var emp = fin_emp(); if (emp === 'empresa') emp = 'patrimer';
   var puedeP = (typeof usuarioPuedeEmpresa !== 'function' || usuarioPuedeEmpresa('patricio'));
@@ -24449,7 +24768,7 @@ function inf_pdf() {
   var emps = S.quien === 'ambos' ? ['patricio', 'patrimer'] : [S.quien];
   var datos = emps.map(function(e) { return inf_datosEmp(e, S.fecha); }).filter(Boolean);
   if (!datos.length) { avisar('No hay ninguna foto del mes todavía.'); return; }
-  var claves = S.fecha === 'foto' ? ['inm', 'cue', 'acc', 'urb'] : ['inm', 'cue', 'fon', 'acc', 'urb', 'pre'].filter(function(k) { return S.inc[k]; });
+  var claves = S.fecha === 'foto' ? ['inm', 'cue', 'acc', 'urb', 'deu'] : ['inm', 'cue', 'fon', 'acc', 'urb', 'pre'].filter(function(k) { return S.inc[k]; }).concat(['deu']); // 02/12/2026: la deuda siempre
   if (!claves.length) { avisar('Elige al menos un bloque.'); return; }
   var doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' }), W = 210, M = 16, y = 20;
   var limpio = function(s) { return String(s == null ? '' : s).replace(/−/g, '-').replace(/[^ -ÿ€·]/g, '').replace(/\s+/g, ' ').trim(); };
@@ -24471,7 +24790,7 @@ function inf_pdf() {
     var B = D.bloques, totalEmp = 0;
     if (datos.length > 1) { y += 3; hueco(10); doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.text(limpio(D.nombre), M, y + 2); y += 7; }
     titulo('RESUMEN');
-    claves.forEach(function(k) { var b = B[k]; if (!b || (k === 'pre' && !b.items.length)) return; totalEmp += b.total; fila(b.txt || INF_TIT[k] + (k === 'inm' && b.items.length ? ' (' + b.items.length + ')' : ''), eur(b.total)); });
+    claves.forEach(function(k) { var b = B[k]; if (!b || ((k === 'pre' || k === 'deu') && !b.items.length)) return; totalEmp += b.total; fila(b.txt || INF_TIT[k] + (k === 'inm' && b.items.length ? ' (' + b.items.length + ')' : ''), eur(b.total)); });
     fila('TOTAL', eur(totalEmp), '', true); granTotal += totalEmp;
     if (!D.foto && S.inc.det) {
       claves.forEach(function(k) {
@@ -24504,7 +24823,7 @@ function fin_patHist_grafico(ordenada) {
   var ejeX = function(hh) { return L.map(function(r, i) { return (i % paso === 0 || i === n - 1) ? '<text x="' + xs(i) + '" y="' + (hh - 6) + '" text-anchor="middle" font-size="9" fill="#96a8c8">' + lab(r) + '</text>' : ''; }).join(''); };
   var grid = function(min, max, hh, ih2) { var g = ''; for (var k = 0; k <= 3; k++) { var v = min + (max - min) * k / 3, y = pt + ih2 - ih2 * k / 3; g += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y + '" y2="' + y + '" stroke="rgba(255,255,255,0.07)"/><text x="' + (pl - 4) + '" y="' + (y + 3) + '" text-anchor="end" font-size="9" fill="#96a8c8">' + _phK(Math.abs(max - min) >= 3000 ? Math.round(v / 1000) * 1000 : v) + '</text>'; } return g; };
   _phRentaCache = {};
-  var totales = L.map(function(r) { var v = _phSoloFin ? numES(r.liquidez) + numES(r.invertido) : numES(r.total); return _phSinAcc ? v - ph_mercado(r) : v; });
+  var totales = L.map(function(r) { var v = (_phSoloFin ? numES(r.liquidez) + numES(r.invertido) : numES(r.total)) - ph_deuda(r); return _phSinAcc ? v - ph_mercado(r) : v; }); // 02/12/2026: neto de hipoteca
   // resumen
   var ult = totales[n - 1], ant = totales[n - 2], ini = totales[0];
   var idx12 = -1; var ref12 = (function() { var r = L[n - 1]; var y = parseInt(r.id.slice(0, 4), 10) - 1; return y + r.id.slice(4); })();
@@ -24526,20 +24845,26 @@ function fin_patHist_grafico(ordenada) {
   var fiable = PH_FIABLE_DESDE[fin_emp()] || '';
   var gris = function(r) { return !!fiable && String(r.id) < fiable; };
   var hayGris = L.some(gris);
+  // 02/12/2026 (Patry): etapas con color (antes de la boda / boda / después…). Sin etapas, como antes.
+  var ET = ph_etapas(), colEt = function(r) { var k = ph_etapaDe(ET, r.id); return k < 0 ? '#c8d4e8' : PH_ETAPA_COL[k % PH_ETAPA_COL.length]; };
+  var colP = function(r) { return ET.length ? colEt(r) : (gris(r) ? PH_GRIS : '#c8d4e8'); };
+  if (ET.length) hayGris = false;
   var seg = '';
-  for (var i = 1; i < n; i++) seg += '<line x1="' + xs(i - 1) + '" y1="' + ys(totales[i - 1]) + '" x2="' + xs(i) + '" y2="' + ys(totales[i]) + '" stroke="' + (gris(L[i - 1]) ? PH_GRIS : '#c8d4e8') + '" stroke-width="2" stroke-linecap="round"' + ((L[i].estimada || L[i - 1].estimada) ? ' stroke-dasharray="4 4"' : '') + '/>';
+  for (var i = 1; i < n; i++) seg += '<line x1="' + xs(i - 1) + '" y1="' + ys(totales[i - 1]) + '" x2="' + xs(i) + '" y2="' + ys(totales[i]) + '" stroke="' + colP(L[i - 1]) + '" stroke-width="2" stroke-linecap="round"' + ((L[i].estimada || L[i - 1].estimada) ? ' stroke-dasharray="4 4"' : '') + '/>';
   // meses con nota (p. ej. "Boda"): un círculo amarillo alrededor del punto (261022_10: sin el segundo aro)
-  var anillos = L.map(function(r, i) { if (!String(r.nota || '').trim() || r.estimada) return ''; var cx = xs(i), cy = ys(totales[i]); return '<circle cx="' + cx + '" cy="' + cy + '" r="8" fill="none" stroke="' + PH_ORO + '" stroke-width="1.6"/>'; }).join('');
+  var anillos = L.map(function(r, i) { if (!String(r.nota || '').trim() || r.estimada) return ''; var cx = xs(i), cy = ys(totales[i]); return '<circle cx="' + cx + '" cy="' + cy + '" r="5.5" fill="none" stroke="' + PH_ORO + '" stroke-width="1.3"/>'; }).join('');
   var hayNotas = !!anillos;
   // 02/11/2026: ▼ pago de la Renta (rojo suave) sobre las fotos del 1 jul y 1 dic
   var flechas = L.map(function(r, i) { var pr = ph_pagoRenta(r); if (!pr) return ''; var cx = xs(i), cy = ys(totales[i]) - (String(r.nota || '').trim() ? 13 : 8); return '<path d="M' + (cx - 5) + ' ' + (cy - 7) + ' h10 l-5 7 z" fill="#e57373"/>'; }).join('');
   var hayRenta = !!flechas;
-  var pts = L.map(function(r, i) { var c = gris(r) ? PH_GRIS : '#c8d4e8'; return '<circle cx="' + xs(i) + '" cy="' + ys(totales[i]) + '" r="' + (i === _phSel ? 5 : 3.5) + '" fill="' + (r.estimada ? '#1a2440' : c) + '" stroke="' + c + '" stroke-width="2"/>'; }).join('') + anillos + flechas;
+  var pts = L.map(function(r, i) { var c = colP(r); return '<circle cx="' + xs(i) + '" cy="' + ys(totales[i]) + '" r="' + (i === _phSel ? 3.5 : 2.2) + '" fill="' + (r.estimada ? '#1a2440' : c) + '" stroke="' + c + '" stroke-width="1.5"/>'; }).join('') + anillos + flechas; // 02/12/2026: puntos más pequeños
   var hit = function(hh) { return L.map(function(r, i) { var w = (iw - 2 * ins) / Math.max(1, n - 1); return '<rect x="' + (xs(i) - w / 2) + '" y="0" width="' + w + '" height="' + hh + '" fill="transparent" style="cursor:pointer" onclick="_phSel=' + i + ';fin_patHist_render()"/>'; }).join(''); };
   var selLine = function(hh) { return '<line x1="' + xs(_phSel) + '" x2="' + xs(_phSel) + '" y1="' + pt + '" y2="' + (hh - pb) + '" stroke="rgba(200,212,232,0.35)" stroke-dasharray="2 3"/>'; };
   var caja = function(t, svg) { return '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:12px;padding:8px 6px 4px;margin-bottom:10px;"><div style="font-size:10.5px;letter-spacing:1px;color:var(--text-secondary);text-transform:uppercase;text-align:center;margin-bottom:2px;">' + t + '</div>' + svg + '</div>'; };
   h += caja((_phSoloFin ? 'Patrimonio financiero' : 'Patrimonio total') + (_phSinAcc ? ' sin acciones' : '') + ' · evolución', '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;display:block;">' + grid(mn, mx, H, ih) + selLine(H) + seg + pts + ejeX(H) + hit(H) + '</svg>'
-    + '<div style="font-size:9.5px;color:var(--text-secondary);text-align:center;">— real · - - - estimado' + (hayGris ? ' · <span style="color:' + PH_GRIS + ';font-weight:700;">━</span> aproximado' : '') + (hayNotas ? ' · <span style="color:' + PH_ORO + ';">○</span> con nota' : '') + (hayRenta ? ' · <span style="color:#e57373;">▼</span> pago de la Renta' : '') + '</div>');
+    + '<div style="font-size:9.5px;color:var(--text-secondary);text-align:center;line-height:1.6;">' + (ET.length ? ET.map(function(e, k) { return '<span style="white-space:nowrap;"><span style="color:' + PH_ETAPA_COL[k % PH_ETAPA_COL.length] + ';font-weight:700;">━</span> ' + notas_esc(e.nombre) + '</span>'; }).join(' · ') + ' · - - - sin foto' : '— real · - - - estimado') + (hayGris ? ' · <span style="color:' + PH_GRIS + ';font-weight:700;">━</span> aproximado' : '') + (hayNotas ? ' · <span style="color:' + PH_ORO + ';">○</span> con nota' : '') + (hayRenta ? ' · <span style="color:#e57373;">▼</span> pago de la Renta' : '') + '</div>'
+    + (getRol() === 'admin' ? '<div onclick="ph_etapasEditar()" style="font-size:10.5px;color:#5b8dee;text-align:center;cursor:pointer;margin-top:3px;">🎨 Etapas del gráfico</div>' : '')
+    + (function() { try { return ph_deuda(L[n - 1]) > 0 ? '<div style="font-size:9.5px;color:var(--text-secondary);text-align:center;margin-top:2px;">Patrimonio neto: cada mes resta tu parte de la hipoteca de esa fecha</div>' : ''; } catch (e) { return ''; } })()); // 02/12/2026
   // 2) composición (barras apiladas desde 0)
   var partes = _phSinAcc ? (_phSoloFin ? ['liquidez', 'urbanitae'] : ['liquidez', 'urbanitae', 'inmobiliario']) : (_phSoloFin ? ['liquidez', 'invertido'] : ['liquidez', 'invertido', 'inmobiliario']);
   var H2 = 160, ih2 = H2 - pt - pb, mx2 = Math.max.apply(null, L.map(function(r) { return partes.reduce(function(s2, c) { return s2 + Math.max(0, numES(r[c])); }, 0); })) * 1.05 || 1;
@@ -24580,7 +24905,8 @@ function fin_patHist_grafico(ordenada) {
     + (String(S.nota || '').trim() ? '<div style="font-size:12px;font-weight:700;color:#f0d878;margin-top:5px;">' + notas_esc(S.nota) + '</div>' : '')
     + (fiable && String(S.id) < fiable ? '<div style="font-size:10px;color:' + PH_GRIS + ';margin-top:2px;">Dato aproximado (antes del 1 dic 2026)</div>' : '')
     + (function() { var pr = ph_pagoRenta(S); return pr ? '<div style="font-size:12px;font-weight:700;color:#e57373;margin-top:5px;">▼ Pago Renta ' + pr.anio + ' · ' + (pr.plazo === 1 ? '1.er' : '2.º') + ' plazo: ' + (pr.estimado ? '~' : '') + fin_fmt(pr.importe) + (pr.estimado ? ' (previsión)' : '') + '</div>' : ''; })()
-    + '<div style="font-size:11px;color:var(--silver-mid);margin-top:4px;">Con acciones <b>' + fin_fmt(numES(S.total)) + '</b> · Sin acciones <b>' + fin_fmt(ph_sinAcc(S)) + '</b></div>'
+    + '<div style="font-size:11px;color:var(--silver-mid);margin-top:4px;">Con acciones <b>' + fin_fmt(ph_total(S)) + '</b> · Sin acciones <b>' + fin_fmt(ph_sinAcc(S)) + '</b></div>'
+    + (ph_deuda(S) > 0 ? '<div style="font-size:10.5px;color:var(--text-secondary);">Incluye −' + fin_fmt(ph_deuda(S)) + ' de hipoteca (tu parte en esa fecha)</div>' : '') // 02/12/2026
     + (_phSel > 0 ? ph_cambiosHtml(L[_phSel - 1], S, true) : '')
     + (S.bancos && S.bancos.length ? '<div style="font-size:10.5px;color:var(--text-secondary);margin-top:3px;">🏦 ' + S.bancos.filter(function(b) { return numES(b.liquidez) + numES(b.invertido) > 0; }).map(function(b) { return notas_esc(b.nombre) + ' ' + fin_fmt(numES(b.liquidez) + numES(b.invertido)); }).join(' · ') + '</div>' : '')
     + '<div style="font-size:9.5px;color:var(--text-secondary);margin-top:4px;">Toca un mes en los gráficos para ver su detalle</div></div>';
@@ -24964,7 +25290,7 @@ function finperdash_render() {
   var pctLiq = totalFinanciero > 0 ? (totalLiq / totalFinanciero * 100) : 0;
   var pctInv = totalFinanciero > 0 ? ((totalInv + otrosFin) / totalFinanciero * 100) : 0;
   var totalInmobiliario = _PF.inmob.total; // 15/11/2026: mismo criterio que Finanzas (valor de mercado o, si falta, precio de compra)
-  var patrimonioTotal = totalInmobiliario + totalFinanciero;
+  var patrimonioTotal = totalInmobiliario + totalFinanciero - (_PF.deudas || 0); // 02/12/2026: menos la hipoteca (tu parte)
   var pctInmob = patrimonioTotal > 0 ? (totalInmobiliario / patrimonioTotal * 100) : 0;
   var pctFin = patrimonioTotal > 0 ? (totalFinanciero / patrimonioTotal * 100) : 0;
 
@@ -25007,6 +25333,7 @@ function finperdash_render() {
   html += '<div style="padding:10px 14px;font-size:11px;font-weight:700;color:var(--text-secondary);letter-spacing:.5px;">PATRIMONIO TOTAL</div>';
   html += fila('Inmobiliario (' + pctInmob.toFixed(0) + '%)', fin_fmt(totalInmobiliario), { borderTop: true });
   html += fila('Financiero (' + pctFin.toFixed(0) + '%)', fin_fmt(totalFinanciero), { borderTop: true });
+  if (_PF.deudas > 0) html += fila('🏦 Hipoteca (tu parte)', '−' + fin_fmt(_PF.deudas), { borderTop: true, colorVal: '#e57373' }); // 02/12/2026
   html += '</div>';
   html += '<div class="fin-card" style="margin-top:10px;text-align:center;padding:16px;">';
   html += '<div style="font-size:11px;color:var(--silver-dim);letter-spacing:.5px;">TOTAL PATRIMONIO</div>';
@@ -26346,6 +26673,9 @@ function dash_render() {
   var dPatFin = document.getElementById('dash-pat-financiero'); if (dPatFin) dPatFin.textContent = _financiero > 0 ? fin_fmtSinSimbolo(_financiero) : '—';
   // PUNTO 72 (28/08/2026): "Cuentas + Fondos", misma liquidez para inversión
   // que en Finanzas — ver comentario junto a fin_calcPatrimonio().
+  var dPatDeuRow = document.getElementById('dash-pat-deuda-row'), dPatDeu = document.getElementById('dash-pat-deuda'); // 02/12/2026
+  if (dPatDeuRow) dPatDeuRow.style.display = _PD.deudas > 0 ? '' : 'none';
+  if (dPatDeu) dPatDeu.textContent = _PD.deudas > 0 ? '−' + fin_fmtSinSimbolo(_PD.deudas) : '';
   var dPatLiqRow = document.getElementById('dash-pat-liquidez-row');
   var dPatLiq = document.getElementById('dash-pat-liquidez');
   if (dPatLiqRow) dPatLiqRow.style.display = (_empActivaPat === 'patrimer') ? '' : 'none';
@@ -26861,6 +27191,7 @@ function pend_calcular() {
       try { var _emgP = emg_avisoPend(); if (_emgP) items.push(_emgP); } catch (eEP) {} // 12/11/2026
       try { sib_avisosFechas().forEach(function(x) { items.push(x); }); } catch (eSF) {} // 15/11/2026
       try { prs_avisosPend().forEach(function(x) { items.push(x); }); } catch (ePA) {} // 13/11/2026
+      try { hip_avisosPend().forEach(function(x) { items.push(x); }); } catch (eHA) {} // 02/12/2026
       // 15/11/2026 (D3): contratos activos cuyo arrendador no es el dueño del piso (un aviso agrupado).
       try { var _iprA = pend_inmPorRef(), _malA = [];
         (JSON.parse(localStorage.getItem('contratos:lista') || '[]') || []).forEach(function(c) {
@@ -27332,6 +27663,9 @@ function emg_bienes() {
   try { prs_load().forEach(function(p) { if (!p || p.deleted) return; if (prs_calc(p).liquidado) return; preL.push({ t: (p.deudor || '') + (p.etiqueta ? ' (' + p.etiqueta + ')' : ''), s: p.garantias || '' }); }); } catch (e) {} finally { window._finEmpForzada = null; }
   if (preL.length) B.push({ k: 'pre', t: 'Dinero que me deben (préstamos)', total: 0, items: preL, nota: 'Contrato y detalle de devoluciones en la app: Finanzas → Préstamos que he dado (empresa Patricio). Los intereses se cobran al final.' });
   add('inm', 'Pisos a mi nombre', P.bloques.inm, 'Escrituras, contratos e inquilinos de cada piso: en esta app (empresa Patricio).');
+  // 02/12/2026: hipotecas (sin importes)
+  var hipL = []; try { hip_activas('patricio').forEach(function(x) { hipL.push({ t: (x.nombre || 'Hipoteca') + (x.banco ? ' · ' + x.banco : ''), s: x.seguroVida || '' }); }); } catch (e) {}
+  if (hipL.length) B.push({ k: 'hip', t: 'Hipotecas', total: 0, items: hipL, nota: 'Si hay seguro de vida vinculado, avisar a la aseguradora con el certificado de defunción: la cancela. Detalle en Finanzas → Hipotecas (empresa Patricio).' });
   var total = B.reduce(function(s, b) { return s + b.total; }, 0);
   var soc = null;
   if (S) { var ts = ['inm', 'cue', 'fon', 'acc', 'urb'].reduce(function(s, k) { return s + ((S.bloques[k] && S.bloques[k].total) || 0); }, 0); if (ts > 0) soc = { total: Math.round(ts * 100) / 100, items: [{ t: 'Inmuebles de la sociedad', v: S.bloques.inm.total, s: S.bloques.inm.items.length + ' inmuebles' }, { t: 'Cuentas, fondos, acciones y Urbanitae', v: Math.round((ts - S.bloques.inm.total) * 100) / 100 }] }; }
@@ -27939,6 +28273,10 @@ function pend_gestionar(i) {
     fin_ppConfirmar(it.fondoId, it.anio); // 08/11/2026
   } else if (it.accion === 'prestamo') {
     try { localStorage.setItem('patrimer:empresa', it.empresa || 'patricio'); } catch (e) {} showModule('finanzas'); setTimeout(function() { var s = document.getElementById('fin-prestamos-section'); if (s) { if (fin_seccionColapsada('prestamos')) fin_toggleSeccion('prestamos'); s.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, 300); // 13/11/2026
+  } else if (it.accion === 'hipoteca') {
+    hip_irA(); // 02/12/2026
+  } else if (it.accion === 'hip_hogar') {
+    hip_irA(); if (it.dias <= 0) setTimeout(function() { hip_hogarPagado(it.hipId); }, 700); // 02/12/2026
   } else if (it.accion === 'emergencia') {
     emg_abrir(false); // 12/11/2026
   } else if (it.accion === 'ppdic') {
@@ -28247,6 +28585,7 @@ window._refreshCurrentModule = function(key) {
     'inmuebles:incidencias': 'inmuebles', 'contratos:actas': 'contratos', // 11/11/2026
     'patricio:emergencia': 'finanzas', // 12/11/2026
     'fin:prestamos:patricio': 'finanzas', 'fin:prestamos:patrimer': 'finanzas', // 13/11/2026
+    'fin:hipotecas:patricio': 'finanzas', 'fin:hipotecas:patrimer': 'finanzas', 'fin:hist_etapas:patricio': 'finanzas', 'fin:hist_etapas:patrimer': 'finanzas', // 02/12/2026
     'inmuebles:alquileres_mensuales': 'renta',
     'inmuebles:seguro_ibi': 'renta',
     // PUNTO 166 (14/09/2026): documentos por inmueble — vive en la pantalla
