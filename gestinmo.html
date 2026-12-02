@@ -1228,6 +1228,35 @@ del Resumen comparativo. */
 .color-amber{color:var(--amber);}
 .color-rojo{color:var(--red);}
 
+/* 02/12/2026: lista de estudios con desplegable + ficha del estudio */
+.res-row.res-row5{grid-template-columns:2fr 1fr 1fr 1fr 16px;}
+.cal-chev{font-size:11px;color:var(--silver-dim);text-align:right;}
+.cal-exp{background:rgba(0,0,0,.18);border-radius:12px;padding:10px 12px;margin:2px 0 8px;font-size:12px;}
+.cal-kv{display:flex;justify-content:space-between;gap:10px;padding:4px 0;}
+.cal-kv span:first-child{color:var(--silver-dim);}
+.cal-btns{display:flex;gap:8px;margin-top:10px;}
+.cal-btn{flex:1;text-align:center;padding:9px 6px;border-radius:10px;font-size:12px;font-weight:700;letter-spacing:1px;cursor:pointer;border:1px solid var(--border);color:var(--silver-bright);}
+.cal-btn.pri{background:var(--blue,#6b8fe0);border-color:transparent;color:#0e1322;}
+.cal-btn.del{flex:.35;color:#e57373;}
+.cf-hero{background:var(--navy-card);border:1px solid var(--border);border-radius:16px;padding:16px;margin-bottom:12px;text-align:center;}
+.cf-hero h2{font-size:19px;font-weight:700;color:var(--silver-bright);}
+.cf-ct{font-size:12px;color:var(--silver-dim);margin:3px 0 12px;}
+.cf-kpis{display:flex;justify-content:center;gap:8px;}
+.cf-kp{background:rgba(0,0,0,.18);border-radius:10px;padding:7px 12px;text-align:center;}
+.cf-kp span{display:block;font-size:9px;letter-spacing:1px;color:var(--silver-dim);}
+.cf-kp b{font-size:16px;}
+.cf-lbl{margin-top:10px;font-size:13px;}
+.cf-sec{background:var(--navy-card);border:1px solid var(--border);border-radius:16px;margin-bottom:10px;overflow:hidden;}
+.cf-sh{display:flex;align-items:center;gap:8px;padding:13px 14px;font-size:12.5px;font-weight:700;letter-spacing:1px;cursor:pointer;}
+.cf-ed{color:var(--silver-dim);font-size:15px;padding:0 4px;cursor:pointer;}
+.cf-t{flex:1;color:var(--silver-bright);}
+.cf-v{font-weight:800;}
+.cf-ch{color:var(--silver-dim);font-size:11px;margin-left:4px;}
+.cf-sb{padding:0 14px 10px;font-size:13px;}
+.cf-sb .cal-kv{border-top:1px solid rgba(45,61,110,.5);padding:7px 0;}
+.cf-sb .cal-kv.tot{font-weight:800;}
+.cf-sb .cal-kv.tot span:first-child{color:var(--silver-bright);}
+
 /* Estudio card */
 .ecard{background:var(--navy-card);border:1px solid var(--border);border-radius:16px;margin-bottom:12px;overflow:hidden;cursor:pointer;transition:all .2s;animation:fu .4s ease both;}
 .ecard:active{transform:scale(.98);}
@@ -6132,11 +6161,12 @@ no interferir con él. Ver det_padronAbrirBaja()/det_padronConfirmarBaja(). -->
     <!-- Resumen comparativo -->
     <div class="resumen" id="resumen-box">
       <div class="resumen-title" id="resumen-title">📊 Resumen comparativo</div>
-      <div class="res-row">
+      <div class="res-row res-row5">
         <div class="res-head">Inmueble</div>
         <div class="res-head" style="text-align:center">R.Neta</div>
         <div class="res-head" style="text-align:center">Alquiler</div>
-        <div class="res-head" style="text-align:right">Alq.Año Neto</div>
+        <div class="res-head" style="text-align:right">Ingr. netos/año</div>
+        <div></div>
       </div>
       <div id="resumen-rows">
         <!-- dinámico -->
@@ -6145,7 +6175,7 @@ no interferir con él. Ver det_padronAbrirBaja()/det_padronConfirmarBaja(). -->
 
     <div class="limit-banner" id="limit-banner">⚠️ Máximo 7 estudios alcanzado. Elimina uno para crear otro.</div>
 
-    <div class="top-row">
+    <div class="top-row" style="display:none">
       <div id="estudios-guardados-title" class="slabel">Estudios guardados</div>
     </div>
 
@@ -6201,6 +6231,9 @@ no interferir con él. Ver det_padronAbrirBaja()/det_padronConfirmarBaja(). -->
       <div class="sl">Resultado</div>
     </div>
   </div>
+
+  <!-- 02/12/2026: FICHA DEL ESTUDIO (solo consulta; los pasos quedan para editar) -->
+  <div class="main" id="cal-ficha" style="display:none"></div>
 
   <!-- PASO 1: ESTUDIO -->
   <div class="main" id="paso1">
@@ -6335,7 +6368,7 @@ no interferir con él. Ver det_padronAbrirBaja()/det_padronConfirmarBaja(). -->
       <div class="res-mini-grid">
         <div class="res-mini"><div class="res-mini-l">Alquiler Año</div><div class="res-mini-v" id="r_bruta">—</div></div>
         <div class="res-mini"><div class="res-mini-l">Rent. neta</div><div class="res-mini-v" id="r_neta" style="color:var(--green)">—</div></div>
-        <div class="res-mini"><div class="res-mini-l">Rto. neto anual</div><div class="res-mini-v" id="r_anual">—</div></div>
+        <div class="res-mini"><div class="res-mini-l">Ingr. netos año</div><div class="res-mini-v" id="r_anual">—</div></div>
         <div class="res-mini"><div class="res-mini-l">Amortización</div><div class="res-mini-v" id="r_amort">—</div></div>
       </div>
     </div>
@@ -6419,9 +6452,9 @@ no interferir con él. Ver det_padronAbrirBaja()/det_padronConfirmarBaja(). -->
 
     <div class="nf-desglose">
       <div class="nf-desglose-title">Desglose de rentabilidad</div>
-      <div class="nf-drow"><div class="nf-drow-l">Ingresos anuales</div><div class="nf-drow-v pos" id="nf-ingresos">—</div></div>
+      <div class="nf-drow"><div class="nf-drow-l">Ingresos brutos anuales</div><div class="nf-drow-v pos" id="nf-ingresos">—</div></div>
       <div class="nf-drow"><div class="nf-drow-l">Gastos anuales (IBI, seg, com…)</div><div class="nf-drow-v neg" id="nf-gastos-anuales">—</div></div>
-      <div class="nf-drow"><div class="nf-drow-l">Beneficio neto anual</div><div class="nf-drow-v pos" id="nf-beneficio">—</div></div>
+      <div class="nf-drow"><div class="nf-drow-l">Ingresos netos anuales</div><div class="nf-drow-v pos" id="nf-beneficio">—</div></div>
       <div class="nf-drow"><div class="nf-drow-l">Rentabilidad bruta</div><div class="nf-drow-v" id="nf-rb">—</div></div>
       <div class="nf-drow"><div class="nf-drow-l">Rentabilidad neta</div><div class="nf-drow-v pos" id="nf-rn">—</div></div>
       <div class="nf-drow"><div class="nf-drow-l">Años para amortizar</div><div class="nf-drow-v gold" id="nf-amort">—</div></div>
@@ -18290,13 +18323,16 @@ function guardarEstudio(){
     subNot, subObra, subMob, subOtros, totalGastos
   };
 
-  if (idxActivo !== null && idxActivo >= 0){
+  var _eraExistente = idxActivo !== null && idxActivo >= 0;
+  if (_eraExistente){
     estudios[idxActivo] = estudio;
   } else {
     estudios.push(estudio);
   }
 
   saveStorage();
+  // 02/12/2026: al guardar un estudio que ya existía se vuelve a su ficha.
+  if (_eraExistente) { cal_showFicha(); return; }
   cal_showLista();
 }
 
@@ -18604,10 +18640,13 @@ function cal_renderLista(){
     resRows.innerHTML = '<div style="font-size:12px;color:var(--text2);padding:8px 0;text-align:center;">Sin estudios guardados</div>';
   } else {
     estudiosVisibles.forEach(({ e, i }) => {
+      // 02/12/2026: fila con desplegable (detalle + Ver estudio / Editar / ✕)
+      const abierto = _calFilaAbierta === e.id;
       const row = document.createElement('div');
-      row.className = 'res-row';
+      row.className = 'res-row res-row5';
       row.style.cursor = 'pointer';
-      row.onclick = () => editarEstudio(i);
+      if (abierto) row.style.borderBottom = 'none';
+      row.onclick = () => { _calFilaAbierta = abierto ? null : e.id; cal_renderLista(); };
       const clr = semColorClass(e.neta);
       row.innerHTML = `
         <div style="display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;">
@@ -18617,11 +18656,27 @@ function cal_renderLista(){
         <div class="res-pct ${clr}">${e.neta.toFixed(1).replace('.',',')}%</div>
         <div class="res-pct" style="text-align:center;font-size:12px;color:var(--silver-dim)">${fmt(e.alquiler)}€/m</div>
         <div class="res-val">${e.beneficio > 0 ? fmtE(e.beneficio) : '—'}</div>
+        <div class="cal-chev">${abierto ? '▲' : '▼'}</div>
       `;
       resRows.appendChild(row);
+      if (abierto) {
+        const ex = document.createElement('div');
+        ex.className = 'cal-exp';
+        const ct = [e.contactoNombre, e.contactoTel].filter(Boolean).join(' ');
+        ex.innerHTML = `
+          <div class="cal-kv"><span>Total invertido</span><b>${fmtE(e.total || 0)}</b></div>
+          <div class="cal-kv"><span>Años para amortizar</span><b>${e.amort > 0 ? '~' + e.amort.toFixed(1).replace('.',',') + ' años' : '—'}</b></div>
+          <div class="cal-kv"><span>${ct ? 'Contacto · fecha' : 'Actualizado'}</span><span style="color:var(--silver-bright)">${ct ? ct + ' · ' : ''}${e.fecha || ''}</span></div>
+          <div class="cal-btns">
+            <div class="cal-btn pri" onclick="cal_verEstudio(${i})">VER ESTUDIO</div>
+            <div class="cal-btn" onclick="cal_editarEstudio(${i})">✎ EDITAR</div>
+            <div class="cal-btn del" onclick="eliminarEstudio(${i},event)">✕</div>
+          </div>`;
+        resRows.appendChild(ex);
+      }
     });
   }
-  document.getElementById('resumen-title').textContent = `📊 Resumen comparativo · ${estudiosVisibles.length} estudio${estudiosVisibles.length!==1?'s':''}`;
+  document.getElementById('resumen-title').textContent = `📊 ${estudiosVisibles.length} estudio${estudiosVisibles.length!==1?'s':''}` + (estudiosVisibles.length ? ' · toca uno para ver el detalle' : '');
 
   // Cards
   const lista = document.getElementById('lista-estudios');
@@ -18633,50 +18688,8 @@ function cal_renderLista(){
         <div class="empty-title">Sin estudios guardados</div>
         <div class="empty-sub">Pulsa "+ Nuevo estudio" para analizar<br>la rentabilidad de un inmueble.</div>
       </div>`;
-  } else {
-    estudiosVisibles.forEach(({ e, i }, pos) => {
-      const card = document.createElement('div');
-      card.className = 'ecard';
-      card.style.animationDelay = (pos * 0.08) + 's';
-      const semC = semClass(e.neta,'mini');
-      const contactoInfo = e.contactoNombre ? ` · ${e.contactoNombre}${e.contactoTel ? ' ' + e.contactoTel : ''}` : '';
-      card.innerHTML = `
-        <div class="ecard-top">
-          <div style="flex:1;min-width:0">
-            <div style="display:flex;align-items:center;gap:7px;min-width:0;">
-              <span class="cal-emp-dot" style="${cal_dotEmpresaStyle(e.empresa)}" title="Elegir empresa" onclick="cal_elegirEmpresa(${i}, event)"></span>
-              <div class="ecard-name" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${cal_colorEmpresaStyle(e.empresa)}">${e.nombre}</div>
-            </div>
-            <div class="ecard-meta">Actualizado ${e.fecha}${contactoInfo}</div>
-          </div>
-          <div style="display:flex;align-items:center;gap:8px">
-            <div class="sem ${semC}"><div class="p">${e.neta.toFixed(1).replace('.',',')}%</div><div class="l">NETA</div></div>
-            <div class="ecard-del" onclick="eliminarEstudio(${i},event)">✕</div>
-          </div>
-        </div>
-        <div class="ecard-body">
-          <div><div class="ecard-stat-l">Total invertido</div><div class="ecard-stat-v">${fmt(e.total)}€</div></div>
-          <div><div class="ecard-stat-l">Alquiler/mes</div><div class="ecard-stat-v">${fmt(e.alquiler)}€</div></div>
-          <!-- CORRECCIÓN 27/08/2026 — BUG REAL ENCONTRADO: e.amort es un dato
-          guardado en su día con el estudio; si en ese momento el alquiler no
-          llegaba a cubrir los gastos anuales (beneficio negativo), la
-          fórmula "total invertido ÷ beneficio" daba un número negativo, y
-          esta tarjeta lo mostraba tal cual — "~-10 años" ("faltan menos diez
-          años", sin ningún sentido). Con la misma protección que ya usan las
-          otras 2 pantallas de Estudios (Resultado y Números finales), que
-          nunca han mostrado ese fallo: si no hay amortización real posible,
-          se muestra "—" en vez de un número absurdo. De paso, se añade 1
-          decimal, como en el resto de la app. -->
-          <div><div class="ecard-stat-l">Amortización</div><div class="ecard-stat-v">${e.amort > 0 ? '~'+e.amort.toFixed(1).replace('.',',')+' años' : '—'}</div></div>
-        </div>
-      `;
-      card.addEventListener('click', (ev)=>{
-        if (ev.target.classList.contains('ecard-del')) return;
-        editarEstudio(i);
-      });
-      lista.appendChild(card);
-    });
   }
+  // 02/12/2026: las tarjetas repetían la tabla; se quitan (solo queda el aviso de lista vacía).
 
   // Límite (sobre el total REAL de estudios, no el filtrado — es la
   // capacidad de almacenamiento, no un dato de negocio; y de todas formas
@@ -18706,6 +18719,70 @@ function editarEstudio(idx){
   cargarFormulario(e);
   cal_showDetalle();
   goStep(3);
+}
+// ─── 02/12/2026: lista con desplegable + ficha del estudio ───
+var _calFilaAbierta = null;                       // id del estudio desplegado en la lista
+var _calFichaAbiertos = { gastos: true, alq: true }; // bloques abiertos de la ficha
+function cal_verEstudio(idx) {
+  idxActivo = idx;
+  // Bloques abiertos como se dejaron la última vez (en este aparato; no se sincroniza).
+  try { var _g = JSON.parse(localStorage.getItem('app:cal_ficha_abiertos') || 'null'); _calFichaAbiertos = (_g && typeof _g === 'object') ? _g : { gastos: true, alq: true }; } catch (x) { _calFichaAbiertos = { gastos: true, alq: true }; }
+  cargarFormulario(estudios[idx]);
+  cal_showDetalle();
+  cal_showFicha();
+}
+// Abre el estudio para editar en el paso indicado y, si se pide, lleva al campo.
+function cal_editarEstudio(idx, paso, campo) {
+  if (idx !== idxActivo || !document.getElementById('cal-view-detalle').classList.contains('active')) {
+    idxActivo = idx; cargarFormulario(estudios[idx]); cal_showDetalle();
+  }
+  goStep(paso || 1);
+  if (campo) setTimeout(function() { var el = document.getElementById(campo); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 80);
+}
+function cal_fichaToggle(k) { _calFichaAbiertos[k] = !_calFichaAbiertos[k]; try { localStorage.setItem('app:cal_ficha_abiertos', JSON.stringify(_calFichaAbiertos)); } catch (x) {} cal_showFicha(); }
+function cal_showFicha() {
+  var e = estudios[idxActivo]; if (!e) return;
+  var steps = document.querySelector('#cal-view-detalle .steps'); if (steps) steps.style.display = 'none';
+  [1, 2, 3].forEach(function(i) { var p = document.getElementById('paso' + i); if (p) p.style.display = 'none'; });
+  var box = document.getElementById('cal-ficha'); box.style.display = 'block';
+  var n = function(v) { return fmtE(Math.round((parseFloat(v) || 0) * 100) / 100); };
+  var pct = function(v) { return (parseFloat(v) || 0).toFixed(1).replace('.', ',') + '%'; };
+  var kv = function(l, v, cls) { return '<div class="cal-kv' + (cls ? ' ' + cls : '') + '"><span>' + l + '</span><span>' + v + '</span></div>'; };
+  var sec = function(k, ico, tit, val, valColor, paso, campo, cuerpo) {
+    var ab = !!_calFichaAbiertos[k];
+    return '<div class="cf-sec"><div class="cf-sh" onclick="cal_fichaToggle(\'' + k + '\')">'
+      + '<span class="cf-ed" onclick="event.stopPropagation();cal_editarEstudio(' + idxActivo + ',' + paso + (campo ? ',\'' + campo + '\'' : '') + ')">✎</span>'
+      + '<span class="cf-t">' + ico + ' ' + tit + '</span><span class="cf-v" style="color:' + valColor + '">' + val + '</span><span class="cf-ch">' + (ab ? '▲' : '▼') + '</span></div>'
+      + (ab ? '<div class="cf-sb">' + cuerpo + '</div>' : '') + '</div>';
+  };
+  var ct = [e.contactoNombre, e.contactoTel].filter(Boolean).join(' ');
+  var comAnual = (parseFloat(e.comunidadMes) || 0) * 12;
+  var otros = (e.otrosConceptos || []);
+  var h = '<div class="cf-hero"><h2>' + (e.nombre || 'Estudio') + '</h2><div class="cf-ct">' + (ct ? ct + ' · ' : '') + (e.fecha || '') + '</div>'
+    + '<div class="cf-kpis"><div class="cf-kp"><span>NETA</span><b class="' + semColorClass(e.neta) + '">' + pct(e.neta) + '</b></div>'
+    + '<div class="cf-kp"><span>BRUTA</span><b style="color:var(--silver-bright)">' + pct(e.bruta) + '</b></div>'
+    + '<div class="cf-kp"><span>AMORTIZA</span><b style="color:var(--silver-bright)">' + (e.amort > 0 ? '~' + e.amort.toFixed(1).replace('.', ',') + ' años' : '—') + '</b></div></div>'
+    + '<div class="cf-lbl ' + semColorClass(e.neta) + '">' + semLabel(e.neta) + '</div></div>';
+  h += sec('compra', '🏠', 'COMPRA', n(e.total), 'var(--gold)', 1, 'e_precio',
+    kv('Precio', n(e.precio)) + kv('Efectivo aportado', n(e.efectivo))
+    + kv('Impuestos (ITP/IVA' + (e.impPct ? ' ' + String(e.impPct).replace('.', ',') + ' %' : '') + ')', n(e.imp))
+    + kv('Notaría', n(e.notaria)) + kv('Registro', n(e.registro)) + kv('Comisión', n(e.comision))
+    + kv('Obra', n(e.obras)) + kv('Mobiliario', n(e.mobiliario)) + kv('Total invertido', n(e.total), 'tot'));
+  h += sec('gastos', '📅', 'GASTOS ANUALES', '−' + n(e.gastosAnu), '#e57373', 1, 'e_ibi',
+    kv('IBI', n(e.ibi)) + kv('Seguro', n(e.seguro)) + kv('Comunidad' + (comAnual ? ' (' + n(e.comunidadMes) + '/mes)' : ''), n(comAnual))
+    + (otros.length ? otros.map(function(o) { return kv(o.desc || 'Otros', n(o.importe)); }).join('') : kv('Otros', n(0)))
+    + kv('Total al año', '−' + n(e.gastosAnu), 'tot'));
+  h += sec('alq', '💶', 'ALQUILER Y RESULTADO', n(e.beneficio) + '/año', 'var(--green)', 1, 'e_alquiler',
+    kv('Alquiler', n(e.alquiler) + '/mes') + kv('Ingresos brutos (año)', n(e.alqAnual))
+    + kv('Gastos anuales', '<span style="color:#e57373">−' + n(e.gastosAnu) + '</span>')
+    + kv('Ingresos netos (antes de impuestos)', '<span style="color:var(--green)">' + n(e.beneficio) + '</span>', 'tot')
+    + kv('Rentabilidad bruta', pct(e.bruta)) + kv('Rentabilidad neta', pct(e.neta)));
+  h += sec('reales', '🧾', 'GASTOS REALES', n(e.totalGastos), 'var(--silver-bright)', 2, null,
+    kv('📋 Notaría y registro', n(e.subNot)) + kv('🔨 Obra', n(e.subObra)) + kv('🪑 Mobiliario', n(e.subMob))
+    + kv('📦 Otros', n(e.subOtros)) + kv('Total pagado', n(e.totalGastos), 'tot'));
+  h += '<button class="btn-secondary" onclick="cal_editarEstudio(' + idxActivo + ',1)">✎ Editar estudio</button>';
+  box.innerHTML = h;
+  window.scrollTo(0, 0);
 }
 
 function limpiarFormulario(){
@@ -18839,6 +18916,9 @@ function cal_showLista(){
 }
 
 function goStep(n){
+  // 02/12/2026: al ir a un paso se oculta la ficha y vuelven los pasos.
+  var _fch = document.getElementById('cal-ficha'); if (_fch) _fch.style.display = 'none';
+  var _stp = document.querySelector('#cal-view-detalle .steps'); if (_stp) _stp.style.display = '';
   if (n === 3) renderPaso3();
   [1,2,3].forEach(i=>{
     const p = document.getElementById('paso'+i);
