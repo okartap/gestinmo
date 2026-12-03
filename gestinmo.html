@@ -3319,8 +3319,21 @@ window._privMerge = _privMerge;
 function _esFechaMaxClave(key) { return key === 'app:ultimo_backup_drive' || key === 'app:ultimo_backup'; }
 function _fechaMax(a, b) { var ta = Date.parse(a || ''), tb = Date.parse(b || ''); if (isNaN(ta)) return b; if (isNaN(tb)) return a; return ta >= tb ? a : b; }
 window._fechaMax = _fechaMax;
+// 03/12/2026 (Patry): el objetivo de patrimonio volvía al valor viejo al día siguiente.
+// Ahora se junta empresa a empresa y gana siempre el que se guardó más tarde (updatedAt).
+function _objetivoMerge(localJSON, remoteJSON) {
+  var L, R; try { L = JSON.parse(localJSON || '{}') || {}; } catch (e) { L = {}; } try { R = JSON.parse(remoteJSON || '{}') || {}; } catch (e) { R = {}; }
+  if (typeof L !== 'object' || Array.isArray(L)) L = {}; if (typeof R !== 'object' || Array.isArray(R)) R = {};
+  var res = {}; Object.keys(L).concat(Object.keys(R)).forEach(function(k) {
+    var a = L[k], b = R[k]; if (!a) { res[k] = b; return; } if (!b) { res[k] = a; return; }
+    res[k] = String(a.updatedAt || '') >= String(b.updatedAt || '') ? a : b;
+  });
+  var ord = {}; Object.keys(res).sort().forEach(function(k) { ord[k] = res[k]; }); return JSON.stringify(ord);
+}
+function _esSueltaFusion(key) { return _esFechaMaxClave(key) || key === 'fin:objetivo_patrimonio'; }
 function _fusionParaClave(key, localValue, remoteValue) {
   if (_esFechaMaxClave(key)) return _fechaMax(localValue, remoteValue);
+  if (key === 'fin:objetivo_patrimonio') return _objetivoMerge(localValue, remoteValue);
   if (key === 'app:datos_privados') return _privMerge(localValue, remoteValue);
   if (_esBorradosClave(key)) return _borradosMerge(localValue, remoteValue);
   if (key === 'app:notas_mejoras') return _notasMerge(localValue, remoteValue);
@@ -3545,10 +3558,10 @@ window.loadFromFirestore = async function() {
             const fusionado = _fusionConBorrados(key, actual, data.value);
             if (fusionado !== actual) _guardarDesdeNube(key, fusionado);
             loaded++;
-          } else if (_esFechaMaxClave(key)) {
-            // 03/12/2026: gana la fecha más reciente; si la local es más nueva, se resube.
+          } else if (_esSueltaFusion(key)) {
+            // 03/12/2026: fechas de copia (gana la más reciente) y objetivo (gana el último guardado); si lo local es más nuevo, se resube.
             const actual = localStorage.getItem(key);
-            const fusionado = _fechaMax(actual, data.value);
+            const fusionado = _fusionParaClave(key, actual, data.value);
             if (fusionado !== actual) _guardarDesdeNube(key, fusionado);
             else if (fusionado !== data.value) window.syncToFirestore(key, actual);
             loaded++;
@@ -3737,8 +3750,8 @@ window.startFirebaseSync = function() {
           }
           return;
         }
-        if (_esFechaMaxClave(key)) { // 03/12/2026: gana la fecha más reciente
-          const actualF = localStorage.getItem(key), fusF = _fechaMax(actualF, data.value);
+        if (_esSueltaFusion(key)) { // 03/12/2026: fechas de copia y objetivo — gana lo más reciente
+          const actualF = localStorage.getItem(key), fusF = _fusionParaClave(key, actualF, data.value);
           if (fusF !== actualF) { _guardarDesdeNube(key, fusF); window._refreshCurrentModule && window._refreshCurrentModule(key); }
           else if (fusF !== data.value) window.syncToFirestore(key, actualF);
           return;
@@ -8396,7 +8409,9 @@ function _backupJSON() {
   return JSON.stringify(backup, null, 2);
 }
 function bkd_diasDesdeUltima() {
-  var u = localStorage.getItem(BKD_KEY);
+  // 03/12/2026: además de la fecha compartida, una fecha solo de este aparato que la nube no puede pisar
+  var u = localStorage.getItem(BKD_KEY), u2 = localStorage.getItem('app:bkd_local');
+  if (u2 && (!u || Date.parse(u2) > Date.parse(u))) u = u2;
   if (!u) return null;
   var t = Date.parse(u); if (isNaN(t)) return null;
   return Math.floor((Date.now() - t) / 86400000);
@@ -8428,6 +8443,7 @@ function bkd_hacerCopia(cb) {
       if (!f || !f.id) throw new Error('sin id');
       var ahora = new Date().toISOString();
       localStorage.setItem(BKD_KEY, ahora);
+      localStorage.setItem('app:bkd_local', ahora); // 03/12/2026: solo en este aparato (no se sincroniza)
       localStorage.setItem('app:ultimo_backup', ahora); // también cuenta como copia hecha (aviso de 100 días)
       bkd_limpiarAntiguas(carpetaId);
       fin(null, nombre);
@@ -8465,7 +8481,7 @@ function bkd_comprobarAlAbrir() {
         // 03/12/2026: antes de copiar, se mira la copia más reciente que ya hay en Drive
         // (por si la fecha guardada se había quedado vieja) y solo se copia si de verdad toca.
         bkd_fechaUltimaEnDrive(function(f) {
-          if (f) { var _u = localStorage.getItem(BKD_KEY), _tu = Date.parse(_u || ''); if (isNaN(_tu) || Date.parse(f) > _tu) localStorage.setItem(BKD_KEY, f); }
+          if (f) { var _u = localStorage.getItem(BKD_KEY), _tu = Date.parse(_u || ''); if (isNaN(_tu) || Date.parse(f) > _tu) localStorage.setItem(BKD_KEY, f); localStorage.setItem('app:bkd_local', f); }
           if (!bkd_toca()) { try { if (typeof pend_render === 'function') pend_render(); } catch (e) {} return; }
         bkd_hacerCopia(function(err) {
           if (!err && typeof showToast === 'function') showToast('☁️ Copia de seguridad guardada en tu Google Drive');
@@ -8480,10 +8496,19 @@ document.addEventListener('DOMContentLoaded', bkd_comprobarAlAbrir);
 // Botón "Gestionar" del aviso: conecta Drive si hace falta y hace la copia.
 function bkd_gestionar() {
   var hacer = function() {
+    // 03/12/2026: si en Drive ya hay una copia de menos de 14 días, no se repite: solo se corrige la fecha
+    bkd_fechaUltimaEnDrive(function(f) {
+      if (f && (Date.now() - Date.parse(f)) < BKD_DIAS * 86400000) {
+        localStorage.setItem('app:bkd_local', f); var _u = localStorage.getItem(BKD_KEY); if (!_u || Date.parse(f) > Date.parse(_u)) localStorage.setItem(BKD_KEY, f);
+        var _d = new Date(f); avisar('✅ Ya tienes una copia en Drive del ' + _d.getDate() + '/' + (_d.getMonth() + 1) + '/' + _d.getFullYear() + '. No hace falta otra hasta dentro de ' + Math.max(1, BKD_DIAS - Math.floor((Date.now() - _d.getTime()) / 86400000)) + ' días.');
+        try { if (typeof pend_render === 'function') pend_render(); } catch (e) {}
+        return;
+      }
     bkd_hacerCopia(function(err, nombre) {
       if (err) avisar('❌ No se ha podido guardar la copia en Drive (' + (err.message || err) + '). Prueba otra vez en un momento.');
       else avisar('✅ Copia guardada en tu Google Drive, carpeta "' + BKD_CARPETA + '" (' + nombre + '). Se guardan las ' + BKD_MAX + ' últimas.');
       try { if (typeof pend_render === 'function') pend_render(); } catch (e) {}
+    });
     });
   };
   if (_driveToken) { hacer(); return; }
