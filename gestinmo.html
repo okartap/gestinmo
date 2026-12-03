@@ -7591,7 +7591,9 @@ con editar/borrar en cada línea. -->
         <button onclick="alqmen_mesSiguiente()" style="background:var(--navy-dark);border:1px solid var(--border);border-radius:8px;color:var(--silver-bright);font-size:16px;width:34px;height:34px;cursor:pointer;">›</button>
       </div>
       <div id="alqmen-aviso-copia" style="display:none;font-size:11px;color:var(--text-secondary);margin-bottom:8px;"></div>
-      <div id="alqmen-filas"></div>
+      <div id="alqmen-filas" oninput="alqmen_totales()"></div>
+      <!-- 03/12/2026 (Patry): total bruto y neto del mes (neto = alquileres − comunidades de esta pantalla) -->
+      <div id="alqmen-totales" style="display:flex;justify-content:space-around;text-align:center;background:rgba(0,0,0,.18);border-radius:10px;padding:9px 6px;margin:2px 0 10px;"></div>
       <button onclick="alqmen_guardarMes()" style="width:100%;background:rgba(76,175,130,0.15);border:1px solid rgba(76,175,130,0.4);border-radius:10px;color:var(--accent-green);font-family:'Rajdhani',sans-serif;font-size:13px;font-weight:700;letter-spacing:1px;padding:10px;cursor:pointer;margin-top:4px;">Guardar este mes</button>
       <div style="font-size:11px;color:var(--text-secondary);margin-top:10px;">💡 Navega con ‹ › a cualquier mes para corregir un dato ya guardado. Si el mes que ves aún no tiene nada guardado, se rellena solo con lo del mes anterior para que solo tengas que revisar y guardar.</div>
     </div>
@@ -30615,6 +30617,7 @@ function alqmen_render() {
       + '</div></div>';
   });
   cont.innerHTML = html;
+  try { alqmen_totales(); } catch (eT) {} // 03/12/2026
   var avisoEl = document.getElementById('alqmen-aviso-copia');
   if (hayCopiados) {
     avisoEl.style.display = 'block';
@@ -30622,6 +30625,15 @@ function alqmen_render() {
   } else {
     avisoEl.style.display = 'none';
   }
+}
+function alqmen_totales() {
+  var box = document.getElementById('alqmen-totales'); if (!box) return;
+  var sum = function(cls) { var t = 0; document.querySelectorAll('#alqmen-filas .' + cls).forEach(function(i) { t += numES(i.value) || 0; }); return Math.round(t * 100) / 100; };
+  var b = sum('alqmen-input-alquiler'), c = sum('alqmen-input-comunidad');
+  if (!document.querySelector('#alqmen-filas .alqmen-input-alquiler')) { box.style.display = 'none'; return; }
+  box.style.display = 'flex';
+  var col = function(t, v, color, pre) { return '<div><div style="font-size:10px;color:var(--text-secondary);letter-spacing:.5px;">' + t + '</div><div style="font-size:16px;font-weight:700;font-family:\'Rajdhani\',sans-serif;color:' + color + ';">' + (pre || '') + fin_fmt(v) + '</div></div>'; };
+  box.innerHTML = col('BRUTO', b, 'var(--silver-bright)') + col('COMUNIDAD', c, '#e57373', '−') + col('NETO', b - c, 'var(--accent-green)');
 }
 function alqmen_guardarMes(forzar) {
   if (bloqueaSiViewer('Guardar alquileres del mes')) return;
