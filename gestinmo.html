@@ -3313,7 +3313,14 @@ function _privMerge(localValue, remoteValue) {
   return JSON.stringify(ord);
 }
 window._privMerge = _privMerge;
+// 03/12/2026 (Patry): fechas de "última copia" — de dos fechas gana siempre la más
+// reciente. Antes la nube podía devolver una fecha vieja y el aviso de copia en
+// Drive salía todos los días aunque la copia se hubiera hecho.
+function _esFechaMaxClave(key) { return key === 'app:ultimo_backup_drive' || key === 'app:ultimo_backup'; }
+function _fechaMax(a, b) { var ta = Date.parse(a || ''), tb = Date.parse(b || ''); if (isNaN(ta)) return b; if (isNaN(tb)) return a; return ta >= tb ? a : b; }
+window._fechaMax = _fechaMax;
 function _fusionParaClave(key, localValue, remoteValue) {
+  if (_esFechaMaxClave(key)) return _fechaMax(localValue, remoteValue);
   if (key === 'app:datos_privados') return _privMerge(localValue, remoteValue);
   if (_esBorradosClave(key)) return _borradosMerge(localValue, remoteValue);
   if (key === 'app:notas_mejoras') return _notasMerge(localValue, remoteValue);
@@ -3538,6 +3545,13 @@ window.loadFromFirestore = async function() {
             const fusionado = _fusionConBorrados(key, actual, data.value);
             if (fusionado !== actual) _guardarDesdeNube(key, fusionado);
             loaded++;
+          } else if (_esFechaMaxClave(key)) {
+            // 03/12/2026: gana la fecha más reciente; si la local es más nueva, se resube.
+            const actual = localStorage.getItem(key);
+            const fusionado = _fechaMax(actual, data.value);
+            if (fusionado !== actual) _guardarDesdeNube(key, fusionado);
+            else if (fusionado !== data.value) window.syncToFirestore(key, actual);
+            loaded++;
           } else {
             const pendiente = _pendingLocalWrites[key];
             if (!pendiente || !data.updatedAt || data.updatedAt >= pendiente) {
@@ -3721,6 +3735,12 @@ window.startFirebaseSync = function() {
             _guardarDesdeNube(key, fusionado);
             window._refreshCurrentModule && window._refreshCurrentModule(key);
           }
+          return;
+        }
+        if (_esFechaMaxClave(key)) { // 03/12/2026: gana la fecha más reciente
+          const actualF = localStorage.getItem(key), fusF = _fechaMax(actualF, data.value);
+          if (fusF !== actualF) { _guardarDesdeNube(key, fusF); window._refreshCurrentModule && window._refreshCurrentModule(key); }
+          else if (fusF !== data.value) window.syncToFirestore(key, actualF);
           return;
         }
         const pendiente = _pendingLocalWrites[key];
@@ -8425,6 +8445,14 @@ function bkd_limpiarAntiguas(carpetaId) {
     });
   }).catch(function() {});
 }
+// 03/12/2026: fecha de la copia más reciente que hay en la carpeta de Drive (o null).
+function bkd_fechaUltimaEnDrive(cb) {
+  try {
+    var q = "name contains 'patrimer-backup-' and trashed=false and mimeType='application/json'";
+    fetch('https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(q) + '&orderBy=createdTime desc&pageSize=1&fields=files(createdTime)', { headers: { 'Authorization': 'Bearer ' + _driveToken } })
+      .then(function(r) { return r.ok ? r.json() : null; }).then(function(d) { cb(d && d.files && d.files[0] ? d.files[0].createdTime : null); }).catch(function() { cb(null); });
+  } catch (e) { cb(null); }
+}
 // Al abrir la app: espera a que se haya leído la nube (para no guardar una copia a medias).
 function bkd_comprobarAlAbrir() {
   var intentos = 0;
@@ -8434,9 +8462,15 @@ function bkd_comprobarAlAbrir() {
       clearInterval(t);
       setTimeout(function() {
         if (!bkd_toca() || !_driveToken) { try { if (typeof pend_render === 'function') pend_render(); } catch (e) {} return; }
+        // 03/12/2026: antes de copiar, se mira la copia más reciente que ya hay en Drive
+        // (por si la fecha guardada se había quedado vieja) y solo se copia si de verdad toca.
+        bkd_fechaUltimaEnDrive(function(f) {
+          if (f) { var _u = localStorage.getItem(BKD_KEY), _tu = Date.parse(_u || ''); if (isNaN(_tu) || Date.parse(f) > _tu) localStorage.setItem(BKD_KEY, f); }
+          if (!bkd_toca()) { try { if (typeof pend_render === 'function') pend_render(); } catch (e) {} return; }
         bkd_hacerCopia(function(err) {
           if (!err && typeof showToast === 'function') showToast('☁️ Copia de seguridad guardada en tu Google Drive');
           try { if (typeof pend_render === 'function') pend_render(); } catch (e) {}
+        });
         });
       }, 8000);
     } else if (intentos > 60) clearInterval(t); // ~2 min sin leer la nube: se deja para la próxima vez
