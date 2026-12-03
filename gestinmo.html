@@ -2105,6 +2105,7 @@ const DATA_KEYS = [
   'fin:tesoreria_manual', // 11/11/2026: cobros y pagos previstos apuntados a mano (tesorería)
   'fin:objetivo_patrimonio', // 11/11/2026: objetivo de patrimonio (Patricio y Patrimer)
   'inmuebles:incidencias', 'contratos:actas', // 11/11/2026: incidencias por piso y actas de entrada/salida
+  'inmuebles:seguros_mediador', // 03/12/2026: mediadora de seguros común (nombre y WhatsApp)
   'patricio:emergencia', // 12/11/2026: "Si me pasa algo"
   'fin:prestamos:patricio', 'fin:prestamos:patrimer', // 13/11/2026: préstamos que he dado
   'fin:hipotecas:patricio', 'fin:hipotecas:patrimer', 'fin:hist_etapas:patricio', 'fin:hist_etapas:patrimer', // 02/12/2026: hipotecas y etapas del Histórico
@@ -8253,6 +8254,7 @@ const BACKUP_KEYS = [
   'fin:tesoreria_manual', // 11/11/2026: cobros y pagos previstos apuntados a mano (tesorería)
   'fin:objetivo_patrimonio', // 11/11/2026: objetivo de patrimonio (Patricio y Patrimer)
   'inmuebles:incidencias', 'contratos:actas', // 11/11/2026: incidencias por piso y actas de entrada/salida
+  'inmuebles:seguros_mediador', // 03/12/2026: mediadora de seguros común (nombre y WhatsApp)
   'patricio:emergencia', // 12/11/2026: "Si me pasa algo"
   'fin:prestamos:patricio', 'fin:prestamos:patrimer', // 13/11/2026: préstamos que he dado
   'fin:hipotecas:patricio', 'fin:hipotecas:patrimer', 'fin:hist_etapas:patricio', 'fin:hist_etapas:patrimer', // 02/12/2026: hipotecas y etapas del Histórico
@@ -27340,15 +27342,16 @@ function sib_render(idx) {
     if (sg.compania) html += fila('Compañía', sib_esc(sg.compania));
     if (sg.poliza) html += fila('Nº de póliza', sib_esc(sg.poliza));
     if (sg.telSiniestros) html += fila('Tel. siniestros', '<a href="tel:' + sib_esc(String(sg.telSiniestros).replace(/[^0-9+]/g, '')) + '" style="color:#5b8dee;text-decoration:none;">📞 ' + sib_esc(sg.telSiniestros) + '</a>');
-    if (sg.whatsapp) html += fila('WhatsApp del seguro', sib_esc(sg.whatsapp));
-    if (sg.mediador) html += fila('Mediador', sib_esc(sg.mediador));
+    var _med = sib_mediadorDe(sg); // 03/12/2026
+    if (_med.nombre || _med.whatsapp) html += fila('Mediador' + (sg.mediador ? '' : 'a'), sib_esc([_med.nombre, _med.whatsapp].filter(Boolean).join(' · ')));
     if (ren) html += fila('Renovación', sib_fechaLarga(ren) + ' <span style="color:var(--silver-dim);font-weight:600;">(en ' + sib_dias(ren) + ' días)</span>');
     if (regAct && sib_num(regAct.seguro) > 0) html += fila('Prima ' + anioAct, sib_eur(regAct.seguro));
     else { // 22/10/2026 (B1): sin prima del año → la del último año, provisional
       var _rPrev = inm_seguroIbiLoad().filter(function(x) { return x && !x.deleted && inm_recEs(x, sib_idx) && parseInt(x.anio, 10) < anioAct && sib_num(x.seguro) > 0; }).sort(function(a, b) { return b.anio - a.anio; })[0];
       html += fila('Prima ' + anioAct, _rPrev ? '<span style="color:var(--accent-amber);">' + sib_eur(_rPrev.seguro) + ' <span style="font-size:10.5px;font-weight:600;">(de ' + _rPrev.anio + ' · provisional)</span></span>' : '—');
     }
-    html += '<div style="display:flex;gap:8px;margin-top:10px;">' + btn('✎ Editar', 'sib_editarSeguro()') + btn('📲 WhatsApp', 'sib_whatsapp()', '#25d366') + btn('📋 Copiar', 'sib_copiar()') + '</div>';
+    html += '<div style="display:flex;margin-top:10px;">' + btn('📨 Avisar al seguro por WhatsApp', 'sib_avisarSeguro()', '#25d366') + '</div>'; // 03/12/2026
+    html += '<div style="display:flex;gap:8px;margin-top:8px;">' + btn('✎ Editar', 'sib_editarSeguro()') + btn('📋 Copiar datos', 'sib_copiar()') + '</div>';
   } else {
     html += '<div style="font-size:12px;color:var(--silver-dim);margin-bottom:10px;">Sin datos del seguro todavía.</div>'
       + '<div style="display:flex;">' + btn('＋ Añadir datos del seguro', 'sib_editarSeguro()', '#5b8dee') + '</div>';
@@ -27414,8 +27417,10 @@ function sib_editarSeguro() {
   _sibModo = 'seguro';
   sib_abrirModal('🛡️ SEGURO · ' + (inm.ref || ''),
     sib_campo('sib-compania', 'COMPAÑÍA', sg.compania) + sib_campo('sib-poliza', 'Nº DE PÓLIZA', sg.poliza)
-    + sib_campo('sib-tel', 'TELÉFONO DE SINIESTROS', sg.telSiniestros, 'tel') + sib_campo('sib-wa', 'WHATSAPP DEL SEGURO (opcional)', sg.whatsapp, 'tel')
-    + sib_campo('sib-mediador', 'MEDIADOR / AGENTE (opcional)', sg.mediador) + sib_campo('sib-renov', 'FECHA DE RENOVACIÓN', sg.renovacion, 'date')
+    + sib_campo('sib-tel', 'TELÉFONO DE SINIESTROS', sg.telSiniestros, 'tel')
+    + sib_campo('sib-med-g', 'MEDIADORA (VALE PARA TODOS LOS PISOS)', sib_medG().nombre) + sib_campo('sib-wa-g', 'WHATSAPP DE LA MEDIADORA (TODOS LOS PISOS)', sib_medG().whatsapp, 'tel')
+    + sib_campo('sib-mediador', 'OTRO MEDIADOR SOLO PARA ESTE PISO (opcional)', sg.mediador) + sib_campo('sib-wa', 'SU WHATSAPP (opcional)', sg.whatsapp, 'tel')
+    + sib_campo('sib-renov', 'FECHA DE RENOVACIÓN', sg.renovacion, 'date')
     + sib_campo('sib-prima', 'PRIMA ' + anioAct + ' (€/AÑO)', r ? r.seguro : '', 'num'));
 }
 function sib_editarIbi() {
@@ -27434,6 +27439,8 @@ function sib_guardarModal() {
   if (_sibModo === 'seguro') {
     var lista = loadInmuebles(); var inm = lista[sib_idx]; if (!inm) return;
     inm.seguro = { compania: sib_val('sib-compania'), poliza: sib_val('sib-poliza'), telSiniestros: sib_val('sib-tel'), whatsapp: sib_val('sib-wa'), mediador: sib_val('sib-mediador'), renovacion: sib_val('sib-renov') };
+    // 03/12/2026: mediadora común a todos los pisos
+    var _mg = sib_medG(); if (sib_val('sib-med-g') !== (_mg.nombre || '') || sib_val('sib-wa-g') !== (_mg.whatsapp || '')) { try { localStorage.setItem('inmuebles:seguros_mediador', JSON.stringify({ nombre: sib_val('sib-med-g'), whatsapp: sib_val('sib-wa-g'), updatedAt: new Date().toISOString() })); } catch (e) {} }
     inm.updatedAt = new Date().toISOString();
     saveInmuebles(lista);
     var prima = parseFmtGlobal(sib_val('sib-prima')) || 0;
@@ -27469,6 +27476,32 @@ function sib_whatsapp() {
   var num = String(sg.whatsapp || '').replace(/[^0-9]/g, '');
   if (num.length === 9) num = '34' + num;
   window.open('https://wa.me/' + num + '?text=' + encodeURIComponent(sib_textoSeguro()), '_blank');
+}
+// 03/12/2026 (Patry): mediadora común (nombre + WhatsApp) en 'inmuebles:seguros_mediador';
+// un piso puede tener otro mediador propio (inm.seguro.mediador / whatsapp).
+function sib_medG() { try { return JSON.parse(localStorage.getItem('inmuebles:seguros_mediador') || '{}') || {}; } catch (e) { return {}; } }
+function sib_mediadorDe(sg) { sg = sg || {}; var g = sib_medG(); return (sg.mediador || sg.whatsapp) ? { nombre: sg.mediador || g.nombre || '', whatsapp: sg.whatsapp || (sg.mediador ? '' : g.whatsapp) || '' } : { nombre: g.nombre || '', whatsapp: g.whatsapp || '' }; }
+// Inquilino del contrato activo del piso (nombre y teléfono de Clientes).
+function sib_inquilinoDe(inm) {
+  try {
+    var c = (JSON.parse(localStorage.getItem('contratos:lista') || '[]') || []).filter(function(x) { return x && !x.deleted && x.estado === 'activo' && x.ref === inm.ref; })[0];
+    if (!c || !c.inqNombre) return null;
+    var cl = (JSON.parse(localStorage.getItem('clientes:lista') || '[]') || []).filter(function(x) { return x && !x.deleted && ((c.inqDNI && x.dni && String(x.dni).toUpperCase() === String(c.inqDNI).toUpperCase()) || (x.nombre && String(x.nombre).trim().toLowerCase() === String(c.inqNombre).trim().toLowerCase())); })[0];
+    return { nombre: c.inqNombre, tel: cl && cl.tel ? cl.tel : '' };
+  } catch (e) { return null; }
+}
+// "Avisar al seguro": abre WhatsApp con el parte ya escrito para la mediadora.
+function sib_avisarSeguro() {
+  var inm = loadInmuebles()[sib_idx] || {}, sg = inm.seguro || {}, med = sib_mediadorDe(sg), inq = sib_inquilinoDe(inm);
+  var nom = String(med.nombre || '').trim().split(/\s+/)[0] || '';
+  var l = ['Hola' + (nom ? ' ' + nom : '') + ', soy Patricio. Te escribo para dar parte de un problema en el piso de ' + (inm.direccion || inm.ref || '') + '.', '',
+    'Seguro: ' + (sg.compania || '(compañía)') + ' · Póliza nº ' + (sg.poliza || '(sin nº de póliza)')];
+  if (inq) l.push('Inquilino: ' + inq.nombre + (inq.tel ? ' · ' + inq.tel : '') + ' — para coordinar la visita');
+  l.push('', 'Qué ha pasado: ', 'Cuándo: ', '', 'Te mando fotos a continuación. Gracias.');
+  var num = String(med.whatsapp || '').replace(/[^0-9]/g, ''); if (num.length === 9) num = '34' + num;
+  if (!sg.poliza) showToast('Falta el nº de póliza de este piso (✎ Editar)', 'warning');
+  if (!num) showToast('Sin WhatsApp de la mediadora: elige el contacto en WhatsApp', 'warning');
+  window.open('https://wa.me/' + num + '?text=' + encodeURIComponent(l.join('\n')), '_blank');
 }
 function sib_copiar() {
   var t = sib_textoSeguro();
@@ -28585,6 +28618,7 @@ window._refreshCurrentModule = function(key) {
     'fin:tesoreria_manual': 'finanzas', // 11/11/2026
     'fin:objetivo_patrimonio': 'finanzas', // 11/11/2026
     'inmuebles:incidencias': 'inmuebles', 'contratos:actas': 'contratos', // 11/11/2026
+    'inmuebles:seguros_mediador': 'inmuebles', // 03/12/2026
     'patricio:emergencia': 'finanzas', // 12/11/2026
     'fin:prestamos:patricio': 'finanzas', 'fin:prestamos:patrimer': 'finanzas', // 13/11/2026
     'fin:hipotecas:patricio': 'finanzas', 'fin:hipotecas:patrimer': 'finanzas', 'fin:hist_etapas:patricio': 'finanzas', 'fin:hist_etapas:patrimer': 'finanzas', // 02/12/2026
