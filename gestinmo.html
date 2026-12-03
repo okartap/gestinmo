@@ -28464,11 +28464,13 @@ function dash_rentasRender() {
   if (!(r.mes > 0) && !(r.rus > 0)) { el.innerHTML = ''; return; }
   var f = function(v) { return fmtGlobal(Math.round(v)) + ' €'; };
   var tiposTxt = r.n + ' VIV' + (r.nRus > 0 ? ' · ' + r.nRus + ' RUS' : ''); // 02/12/2026 (Patry)
-  el.innerHTML = '<div style="border-bottom:1px solid var(--border);padding-bottom:8px;margin-bottom:10px;">'
-    + '<div style="display:flex;justify-content:space-around;text-align:center;">'
-    + '<div><div style="font-size:10px;color:var(--silver-mid);letter-spacing:.5px;">RENTAS AL MES</div><div style="font-size:18px;font-weight:700;color:var(--accent-green);">' + f(r.mes) + '</div></div>'
-    + '<div><div style="font-size:10px;color:var(--silver-mid);letter-spacing:.5px;">RENTAS AL AÑO</div><div style="font-size:18px;font-weight:700;color:var(--silver-bright);">' + f(r.mes * 12 + r.rus) + '</div></div></div>'
-    + '<div style="font-size:10.5px;color:var(--text2);text-align:center;margin-top:3px;">' + tiposTxt + (r.rus > 0 ? ' · incluye ' + f(r.rus) + '/año de rústicas' : '') + '</div></div>';
+  // 03/12/2026 (Patry): versión compacta — una sola fila, el nº de pisos en el centro
+  var lab = 'font-size:9.5px;color:var(--silver-mid);letter-spacing:.5px;line-height:1.1;';
+  var num = 'font-size:17px;font-weight:700;line-height:1.15;';
+  el.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;text-align:center;margin:-8px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--border);">'
+    + '<div style="flex:1;"><div style="' + lab + '">RENTAS AL MES</div><div style="' + num + 'color:var(--accent-green);">' + f(r.mes) + '</div></div>'
+    + '<div style="flex:0 0 auto;font-size:10px;color:var(--text2);line-height:1.25;padding:0 4px;">' + tiposTxt + (r.rus > 0 ? '<br>rúst. ' + f(r.rus) + '/año' : '') + '</div>'
+    + '<div style="flex:1;"><div style="' + lab + '">RENTAS AL AÑO</div><div style="' + num + 'color:var(--silver-bright);">' + f(r.mes * 12 + r.rus) + '</div></div></div>';
 }
 function dash_buildChart(year, facturas, _reintentado) {
   try { dash_rentasRender(); } catch (e) {}
