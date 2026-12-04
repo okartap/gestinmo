@@ -6229,7 +6229,7 @@ no interferir con él. Ver det_padronAbrirBaja()/det_padronConfirmarBaja(). -->
     de Finanzas ni el Patrimonio Total. -->
     <div class="tab-content" id="cal-tab-financiacion">
       <div class="resumen" id="fin-financiacion-box">
-        <div class="resumen-title">🏦 Simulación de financiación</div>
+        <div class="resumen-title" style="text-align:center;justify-content:center;">🏦 Simulación de financiación</div>
         <div id="fin-financiacion-tabla">
           <!-- dinámico -->
         </div>
@@ -18618,8 +18618,8 @@ function cal_finFilaEmpresa(nombre, calc, ultima) {
   var lab = 'font-size:10px;letter-spacing:1.5px;color:var(--text-secondary);';
   var num = 'font-size:17px;font-weight:700;margin-top:2px;';
   return '<div style="padding:12px 0;' + (ultima ? '' : 'border-bottom:1px solid var(--border);') + '">' +
-    '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;">' +
-      '<span style="font-weight:800;letter-spacing:1.5px;font-size:13px;">' + nombre + '</span>' +
+    '<div style="display:flex;justify-content:center;align-items:baseline;gap:12px;flex-wrap:wrap;">' + // 04/12/2026: nombre junto al total, centrados
+      '<span style="font-weight:800;letter-spacing:1.5px;font-size:18px;">' + nombre + '</span>' +
       '<span style="font-size:24px;font-weight:800;color:' + colorTotal + ';">' + fin_fmt(calc.total) + '</span>' +
     '</div>' +
     '<div style="display:flex;margin-top:8px;background:rgba(0,0,0,.18);border-radius:10px;padding:8px 0;text-align:center;">' +
