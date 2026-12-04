@@ -1211,6 +1211,11 @@ html body .header-back.header-back, html body .back-btn.back-btn{color:var(--syn
 
 /* Resumen comparativo */
 .resumen{background:var(--navy-card);border:1px solid var(--border);border-radius:16px;padding:16px;margin-bottom:20px;}
+/* 04/12/2026 (Patry): en el iPhone los campos de fecha se salían del recuadro y la fecha no salía centrada */
+input[type="date"]{-webkit-appearance:none;appearance:none;max-width:100%;min-width:0;}
+input[type="date"]::-webkit-date-and-time-value{text-align:center;}
+/* desplegable centrado de verdad: flecha propia y el mismo margen a los dos lados */
+select.sel-centrado{-webkit-appearance:none;appearance:none;padding-left:34px !important;padding-right:34px !important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5l3-3 3 3M3 7.5l3 3 3-3' fill='none' stroke='%23aab3c8' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E") !important;background-repeat:no-repeat !important;background-position:right 12px center !important;}
 .resumen-title{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--silver-dim);margin-bottom:12px;}
 .res-row{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;padding:8px 0;border-bottom:1px solid rgba(45,61,110,.5);align-items:center;}
 .res-row:last-child{border-bottom:none;}
@@ -7855,7 +7860,7 @@ con editar/borrar en cada línea. -->
     formulario (no solo las etiquetas) quedan centrados. -->
     <div style="margin-bottom:12px;">
       <div style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;letter-spacing:.5px;text-align:center;">CONCEPTO</div>
-      <select id="ingotros-concepto-select" onchange="ingotros_onConceptoChange()" style="width:100%;background:var(--navy-mid);border:1px solid var(--border);border-radius:10px;color:var(--silver-bright);font-family:'Rajdhani',sans-serif;font-size:14px;padding:10px 12px;box-sizing:border-box;text-align:center;text-align-last:center;">
+      <select id="ingotros-concepto-select" class="sel-centrado" onchange="ingotros_onConceptoChange()" style="width:100%;background:var(--navy-mid);border:1px solid var(--border);border-radius:10px;color:var(--silver-bright);font-family:'Rajdhani',sans-serif;font-size:14px;padding:10px 12px;box-sizing:border-box;text-align:center;text-align-last:center;">
         <option value="Lala">Lala</option>
         <option value="Tortugas">Tortugas</option>
         <option value="Otros">Otros</option>
