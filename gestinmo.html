@@ -5188,10 +5188,12 @@ pulsar el botón, sin tener que elegir ninguna empresa primero. -->
     <div style="margin-bottom:12px;">
       <div style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;letter-spacing:.5px;text-align:center;">TIPO DE DOCUMENTO</div>
       <select id="inmdoc-tipo" style="width:100%;background:var(--navy-mid);border:1px solid var(--border);border-radius:10px;color:var(--silver-bright);font-family:'Rajdhani',sans-serif;font-size:14px;padding:10px 12px;box-sizing:border-box;text-align:center;text-align-last:center;">
-        <option value="Escritura compra">Escritura de compra</option>
-        <option value="Escritura venta">Escritura de venta</option>
-        <option value="Certificado energético">Certificado energético</option>
-        <option value="Otros">Otros</option>
+        <!-- 04/12/2026: tipos agrupados por apartado (INMDOC_GRUPOS) -->
+        <optgroup label="Escrituras y certificados"><option value="Escritura compra">Escritura de compra</option><option value="Escritura venta">Escritura de venta</option><option value="Certificado energético">Certificado energético</option><option value="Nota simple">Nota simple</option><option value="Cédula de habitabilidad">Cédula de habitabilidad</option></optgroup>
+        <optgroup label="Contrato y fianza"><option value="Contrato firmado">Contrato firmado</option><option value="Depósito de fianza">Depósito de fianza</option><option value="Anexo / renovación">Anexo / renovación</option></optgroup>
+        <optgroup label="Inquilino actual"><option value="DNI / NIE">DNI / NIE</option><option value="Nóminas / solvencia">Nóminas / solvencia</option><option value="Aval / seguro de impago">Aval / seguro de impago</option></optgroup>
+        <optgroup label="Seguro e IBI"><option value="Póliza del seguro">Póliza del seguro</option><option value="Recibo del seguro">Recibo del seguro</option><option value="Recibo IBI">Recibo IBI</option></optgroup>
+        <optgroup label="Otros"><option value="Otros">Otros</option></optgroup>
       </select>
     </div>
     <!-- PUNTO 168 (14/09/2026): fecha del documento original (no de
@@ -9962,7 +9964,8 @@ var _inmdocArchivo = null; // archivo pendiente de subir, mismo patrón que _fot
 // siempre visible en la pestaña Docs a abrirse en un modal, desde la
 // tarjeta "＋ AÑADIR DOCUMENTO" — mismo patrón que el modal de "Añadir
 // gasto" de Renta Patricio.
-function inmdoc_abrirModalForm() {
+function inmdoc_abrirModalForm(tipo) {
+  if (tipo) { var _sel = document.getElementById('inmdoc-tipo'); if (_sel) _sel.value = tipo; } // 04/12/2026: "＋" de cada apartado
   var modal = document.getElementById('inmdoc-modal-form');
   if (modal) modal.style.display = 'flex';
 }
@@ -10027,6 +10030,7 @@ function inmdoc_guardar() {
       inmuebleIdx: idxGuardado,
       inmuebleRef: inm_refDeIdx(idxGuardado), // 13/10/2026
       tipo: tipo,
+      inquilino: (inmdoc_grupoDe(tipo) === 'inq' || inmdoc_grupoDe(tipo) === 'ctr') ? ((sib_inquilinoDe(inm) || {}).nombre || '') : '', // 04/12/2026
       nombre: _inmdocArchivo ? _inmdocArchivo.name : '',
       url: url,
       fecha: fechaDoc,
@@ -10302,41 +10306,62 @@ function inmfoto_borrar(id) {
   } }]);
 }
 
+// 04/12/2026 (Patry): documentos ordenados por apartados, con aviso de lo que falta.
+var INMDOC_GRUPOS = [
+  { id: 'prop', t: '🏠 ESCRITURAS Y CERTIFICADOS', tipos: ['Escritura compra', 'Escritura venta', 'Certificado energético', 'Nota simple', 'Cédula de habitabilidad'] },
+  { id: 'ctr', t: '📄 CONTRATO Y FIANZA', tipos: ['Contrato firmado', 'Depósito de fianza', 'Anexo / renovación'] },
+  { id: 'inq', t: '👤 INQUILINO', tipos: ['DNI / NIE', 'Nóminas / solvencia', 'Aval / seguro de impago'] },
+  { id: 'seg', t: '🛡️ SEGURO E IBI', tipos: ['Póliza del seguro', 'Recibo del seguro', 'Recibo IBI'] },
+  { id: 'otr', t: '📎 OTROS', tipos: ['Otros'] }
+];
+function inmdoc_grupoDe(tipo) { for (var i = 0; i < INMDOC_GRUPOS.length; i++) if (INMDOC_GRUPOS[i].tipos.indexOf(tipo) >= 0) return INMDOC_GRUPOS[i].id; return 'otr'; }
+function _inmdocEsc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function _inmdocFecha(f) { var p = String(f || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : (f || ''); }
+function inmdoc_fila(d, antiguo) {
+  return '<div style="background:rgba(255,255,255,0.04);border-radius:10px;padding:10px 12px;margin-bottom:6px;display:grid;grid-template-columns:auto 1fr auto;align-items:center;column-gap:8px;' + (antiguo ? 'opacity:.6;' : '') + '">'
+    + '<button onclick="inmdoc_borrar(\'' + d.id + '\')" title="Borrar" style="background:none;border:none;color:#e57373;font-size:16px;cursor:pointer;padding:0;">✕</button>'
+    + '<div style="text-align:center;"><div style="font-size:13px;font-weight:700;color:var(--silver-bright);">' + _inmdocEsc(d.tipo) + '</div>'
+    + '<div style="font-size:11px;color:var(--text-secondary);">' + _inmdocFecha(d.fecha) + (antiguo && d.inquilino ? ' · ' + _inmdocEsc(d.inquilino) : '') + ' · ' + _inmdocEsc(d.nombre) + '</div></div>'
+    + '<div style="display:flex;align-items:center;gap:12px;">'
+    + '<a href="' + _inmdocEsc(d.url) + '" target="_blank" title="Ver" style="color:#5b8dee;display:flex;align-items:center;text-decoration:none;">' + _svgVer(18) + '</a>'
+    + '<button onclick="inmdoc_compartir(\'' + d.id + '\')" title="Compartir" style="background:none;border:none;color:#5b8dee;cursor:pointer;padding:0;display:flex;align-items:center;">' + _svgCompartir(16) + '</button>'
+    + '</div></div>';
+}
 function inmdoc_render(idx) {
   try { cee_render(idx); } catch (eCee) { console.warn('[CEE]', eCee.message); } // 22/10/2026 (C1)
   var cont = document.getElementById('tab-docs-lista');
   var fechaEl = document.getElementById('inmdoc-fecha');
   if (fechaEl && !fechaEl.value) fechaEl.value = _fechaHoyLocal();
   if (!cont) return;
-  var docs = inmdoc_load().filter(function(d) { return inm_recEs(d, idx) && !d.foto; }) // 13/10/2026: las fotos van en su pestaña
-    .sort(function(a, b) {
-      var pa = _inmdocPrioridadTipo(a.tipo), pb = _inmdocPrioridadTipo(b.tipo);
-      if (pa !== pb) return pa - pb;
-      return new Date(b.fecha || 0) - new Date(a.fecha || 0);
-    });
-  if (docs.length === 0) {
-    cont.innerHTML = '<div class="empty-state">Aún no hay documentos registrados para este inmueble.</div>';
-    return;
-  }
-  // PUNTO 172 (14/09/2026): a petición tuya, "borrar" (que SÍ pide
-  // confirmación — ver inmdoc_borrar) se separa a la izquierda, solo, y
-  // "ver"+"compartir" (las dos acciones inofensivas) se quedan juntas a la
-  // derecha — así el dedo no puede rozar borrar sin querer al ir a ver o
-  // compartir. Antes estaban los 3 iconos pegados en el mismo lado.
-  cont.innerHTML = docs.map(function(d) {
-    return '<div style="background:rgba(255,255,255,0.04);border-radius:10px;padding:10px 12px;margin-bottom:8px;display:grid;grid-template-columns:auto 1fr auto;align-items:center;column-gap:8px;">'
-      + '<button onclick="inmdoc_borrar(\'' + d.id + '\')" title="Borrar" style="background:none;border:none;color:#e07070;font-size:16px;cursor:pointer;padding:0;">✕</button>'
-      + '<div style="text-align:center;"><div style="font-size:13px;font-weight:700;color:var(--silver-bright);">' + d.tipo + '</div>'
-      + '<div style="font-size:11px;color:var(--text-secondary);">' + (d.fecha || '') + ' · ' + d.nombre + '</div></div>'
-      + '<div style="display:flex;align-items:center;gap:12px;">'
-      + '<a href="' + d.url + '" target="_blank" title="Ver" style="color:#5b8dee;display:flex;align-items:center;text-decoration:none;">' + _svgVer(18) + '</a>'
-      + '<button onclick="inmdoc_compartir(\'' + d.id + '\')" title="Compartir" style="background:none;border:none;color:#5b8dee;cursor:pointer;padding:0;display:flex;align-items:center;">' + _svgCompartir(16) + '</button>'
-      + '</div></div>';
-  }).join('');
-  // PUNTO 174 (14/09/2026): precarga en segundo plano de los archivos de
-  // esta lista, para que "compartir" no dependa de la velocidad de la
-  // conexión en el momento justo de pulsarlo — ver _precargarBlobDrive.
-  docs.forEach(function(d) { _precargarBlobDrive(d.url); });
+  var inm = loadInmuebles()[idx] || {};
+  var inq = null; try { inq = sib_inquilinoDe(inm); } catch (e) {}
+  var inqNom = inq ? String(inq.nombre || '').trim() : '';
+  var esMismo = function(d) { return !d.inquilino || !inqNom || String(d.inquilino).trim().toLowerCase() === inqNom.toLowerCase(); };
+  var docs = inmdoc_load().filter(function(d) { return d && !d.deleted && inm_recEs(d, idx) && !d.foto; }) // las fotos van en su pestaña
+    .sort(function(a, b) { var pa = _inmdocPrioridadTipo(a.tipo), pb = _inmdocPrioridadTipo(b.tipo); if (pa !== pb) return pa - pb; return String(b.fecha || '').localeCompare(String(a.fecha || '')); });
+  var tiene = function(tipo) { return docs.some(function(d) { return d.tipo === tipo && esMismo(d); }); };
+  var esRustico = inm.tipo === 'rustico' || inm.tipo === 'garaje';
+  var html = '';
+  INMDOC_GRUPOS.forEach(function(g) {
+    var delGrupo = docs.filter(function(d) { return inmdoc_grupoDe(d.tipo) === g.id; });
+    var actuales = delGrupo.filter(esMismo), anteriores = delGrupo.filter(function(d) { return !esMismo(d); });
+    var falta = '';
+    if (g.id === 'prop' && !tiene('Escritura compra')) falta = 'Falta escritura';
+    if (g.id === 'ctr' && inqNom && !tiene('Contrato firmado')) falta = 'Falta contrato firmado';
+    if (g.id === 'inq' && inqNom && !esRustico && !tiene('DNI / NIE')) falta = 'Falta DNI';
+    if (g.id === 'seg' && inm.seguro && inm.seguro.compania && !tiene('Póliza del seguro')) falta = 'Falta póliza';
+    if (g.id === 'inq' && !inqNom && !delGrupo.length) return; // piso vacío y sin papeles de inquilinos: no se muestra
+    if (g.id === 'otr' && !delGrupo.length) return;
+    var titulo = g.t + (g.id === 'inq' && inqNom ? ' · ' + _inmdocEsc(inqNom.toUpperCase()) : '');
+    html += '<div style="display:flex;align-items:center;gap:8px;margin:14px 2px 6px;font-size:11px;letter-spacing:1.2px;color:var(--text-secondary);font-weight:700;">'
+      + '<span>' + titulo + '</span>' + (falta ? '<span style="margin-left:auto;color:#e8c062;letter-spacing:0;font-weight:600;">' + falta + '</span>' : '<span style="margin-left:auto;"></span>')
+      + ((typeof getRol === 'function' && getRol() === 'viewer') ? '' : '<span onclick="inmdoc_abrirModalForm(\'' + g.tipos[0] + '\')" title="Añadir" style="color:#5b8dee;font-size:16px;cursor:pointer;padding:0 2px;">＋</span>') + '</div>';
+    if (!actuales.length && !anteriores.length) html += '<div style="font-size:12px;color:var(--text-secondary);text-align:center;padding:6px 0 2px;opacity:.7;">Sin documentos</div>';
+    html += actuales.map(function(d) { return inmdoc_fila(d, false); }).join('');
+    if (anteriores.length) html += '<div style="font-size:10px;letter-spacing:1px;color:var(--text-secondary);margin:6px 2px 4px;text-align:center;">DE INQUILINOS ANTERIORES</div>' + anteriores.map(function(d) { return inmdoc_fila(d, true); }).join('');
+  });
+  cont.innerHTML = html;
+  docs.forEach(function(d) { _precargarBlobDrive(d.url); }); // PUNTO 174: precarga para compartir
 }
 
 function inm_showLista() {
