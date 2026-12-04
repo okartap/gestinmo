@@ -26760,13 +26760,14 @@ function dash_render() {
     // Se añade aquí para que el total sea de verdad todo lo que ingresas.
     var nomAnioP = (typeof renta_totalNominaAnio === 'function') ? renta_totalNominaAnio(year).total : 0;
     // 04/12/2026 (Patry): + dividendos en efectivo e intereses del año (importes brutos, igual que en Renta →
-    // Capital mobiliario). Fuera: scrip en acciones, Saveback y la revalorización de fondos/planes.
+    // Capital mobiliario), incluido el Saveback de la tarjeta. Fuera: scrip en acciones y la revalorización de fondos/planes.
     var capAnioP = 0;
     try {
       (JSON.parse(localStorage.getItem('fin:acciones:patricio') || '[]') || []).forEach(function(op) { if (op && !op.deleted && op.tipo === 'dividendo' && String(op.fecha || '').slice(0, 4) === String(year)) capAnioP += parseFloat(op.divImporte) || 0; });
       if (typeof rdiv_delAnio === 'function') rdiv_delAnio(year).forEach(function(x) { capAnioP += parseFloat(x.bruto) || 0; });
       if (typeof rint_delAnio === 'function') rint_delAnio(year).forEach(function(x) { capAnioP += parseFloat(x.bruto) || 0; });
       if (typeof prs_interesesAnio === 'function') prs_interesesAnio(year).forEach(function(x) { capAnioP += parseFloat(x.bruto) || 0; });
+      if (typeof fin_saveTotalAnio === 'function') capAnioP += fin_saveTotalAnio(year).total || 0; // 04/12/2026: + Saveback de la tarjeta (Patry)
     } catch (eCap) {}
     var ingAnioP = alqAnioP + otrosAnioP + nomAnioP + capAnioP;
     var ingMesP = ingAnioP / 12;
