@@ -18619,8 +18619,8 @@ function cal_finFilaEmpresa(nombre, calc, ultima) {
   var num = 'font-size:17px;font-weight:700;margin-top:2px;';
   return '<div style="padding:12px 0;' + (ultima ? '' : 'border-bottom:1px solid var(--border);') + '">' +
     '<div style="display:flex;justify-content:center;align-items:baseline;gap:12px;flex-wrap:wrap;">' + // 04/12/2026: nombre junto al total, centrados
-      '<span style="font-weight:800;letter-spacing:1.5px;font-size:18px;">' + nombre + '</span>' +
-      '<span style="font-size:24px;font-weight:800;color:' + colorTotal + ';">' + fin_fmt(calc.total) + '</span>' +
+      '<span style="font-weight:800;letter-spacing:1px;font-size:22px;">' + nombre + '</span>' +
+      '<span style="font-size:22px;font-weight:800;color:' + colorTotal + ';">' + fin_fmt(calc.total) + '</span>' +
     '</div>' +
     '<div style="display:flex;margin-top:8px;background:rgba(0,0,0,.18);border-radius:10px;padding:8px 0;text-align:center;">' +
       '<div style="flex:1;"><div style="' + lab + '">CC</div><div style="' + num + 'color:' + colorCC + ';">' + fin_fmt(calc.cc) + '</div></div>' +
