@@ -2104,6 +2104,7 @@ const DATA_KEYS = [
   'fin:igc_patrimer', // 08/11/2026: 33 % de IGC (antes fijo en el código)
   'fin:tesoreria_manual', // 11/11/2026: cobros y pagos previstos apuntados a mano (tesorería)
   'fin:objetivo_patrimonio', // 11/11/2026: objetivo de patrimonio (Patricio y Patrimer)
+  'app:push_subs', // 04/12/2026: avisos en el móvil (suscripción de cada aparato)
   'inmuebles:incidencias', 'contratos:actas', // 11/11/2026: incidencias por piso y actas de entrada/salida
   'inmuebles:seguros_mediador', // 03/12/2026: mediadora de seguros común (nombre y WhatsApp)
   'patricio:emergencia', // 12/11/2026: "Si me pasa algo"
@@ -3330,10 +3331,10 @@ function _objetivoMerge(localJSON, remoteJSON) {
   });
   var ord = {}; Object.keys(res).sort().forEach(function(k) { ord[k] = res[k]; }); return JSON.stringify(ord);
 }
-function _esSueltaFusion(key) { return _esFechaMaxClave(key) || key === 'fin:objetivo_patrimonio'; }
+function _esSueltaFusion(key) { return _esFechaMaxClave(key) || key === 'fin:objetivo_patrimonio' || key === 'app:push_subs'; }
 function _fusionParaClave(key, localValue, remoteValue) {
   if (_esFechaMaxClave(key)) return _fechaMax(localValue, remoteValue);
-  if (key === 'fin:objetivo_patrimonio') return _objetivoMerge(localValue, remoteValue);
+  if (key === 'fin:objetivo_patrimonio' || key === 'app:push_subs') return _objetivoMerge(localValue, remoteValue); // 04/12/2026: aparato a aparato
   if (key === 'app:datos_privados') return _privMerge(localValue, remoteValue);
   if (_esBorradosClave(key)) return _borradosMerge(localValue, remoteValue);
   if (key === 'app:notas_mejoras') return _notasMerge(localValue, remoteValue);
@@ -4420,6 +4421,11 @@ window.cargarTradingOkarStats = async function() {
       <span style="font-size:14px;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">📥</span>
       <span style="font-size:10px;font-weight:700;letter-spacing:1.5px;color:var(--silver-dim);text-transform:uppercase;white-space:nowrap;">Restaurar copia</span>
     </div>
+  </div>
+  <!-- 04/12/2026: avisos en el móvil (prueba) -->
+  <div id="avi-boton" onclick="avi_activar()" style="margin-top:12px;background:var(--navy-card);border:1px solid var(--border);border-radius:12px;padding:9px 18px;width:356px;max-width:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;">
+    <span style="font-size:14px;">🔔</span>
+    <span id="avi-boton-txt" style="font-size:10px;font-weight:700;letter-spacing:1.5px;color:var(--silver-dim);text-transform:uppercase;white-space:nowrap;">Activar avisos en este móvil</span>
   </div>
   <input type="file" id="import-file-input" accept=".json" style="display:none" onchange="importarDatos(event)">
 
@@ -8288,6 +8294,7 @@ const BACKUP_KEYS = [
   'fin:igc_patrimer', // 08/11/2026: 33 % de IGC (antes fijo en el código)
   'fin:tesoreria_manual', // 11/11/2026: cobros y pagos previstos apuntados a mano (tesorería)
   'fin:objetivo_patrimonio', // 11/11/2026: objetivo de patrimonio (Patricio y Patrimer)
+  'app:push_subs', // 04/12/2026: avisos en el móvil (suscripción de cada aparato)
   'inmuebles:incidencias', 'contratos:actas', // 11/11/2026: incidencias por piso y actas de entrada/salida
   'inmuebles:seguros_mediador', // 03/12/2026: mediadora de seguros común (nombre y WhatsApp)
   'patricio:emergencia', // 12/11/2026: "Si me pasa algo"
@@ -8463,6 +8470,62 @@ function bkd_limpiarAntiguas(carpetaId) {
     });
   }).catch(function() {});
 }
+// ─── 04/12/2026 (Patry): AVISOS EN EL MÓVIL ──────────────────────────────
+// Cada aparato que activa los avisos crea su propia pareja de claves (Web
+// Push estándar, sin Firebase Messaging) y guarda su suscripción en
+// 'app:push_subs' (se sincroniza con la nube, nunca va en el código). Una
+// tarea programada de GitHub lee esa suscripción con la cuenta de servicio
+// y manda los avisos. En el iPhone solo funciona abriendo la app desde el
+// icono de la pantalla de inicio.
+function avi_soportado() { return ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window); }
+function avi_b64u(buf) { var b = new Uint8Array(buf), s = ''; for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function avi_deB64u(t) { t = String(t).replace(/-/g, '+').replace(/_/g, '/'); while (t.length % 4) t += '='; var r = atob(t), a = new Uint8Array(r.length); for (var i = 0; i < r.length; i++) a[i] = r.charCodeAt(i); return a; }
+function avi_load() { try { var o = JSON.parse(localStorage.getItem('app:push_subs') || '{}'); return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {}; } catch (e) { return {}; } }
+function avi_idAparato() { var id = localStorage.getItem('app:aparato_id'); if (!id) { id = 'ap_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); localStorage.setItem('app:aparato_id', id); } return id; }
+function avi_nombreAparato() { var u = navigator.userAgent || ''; return /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : /Mac/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Windows' : 'Aparato'; }
+function avi_estadoBoton() {
+  var t = document.getElementById('avi-boton-txt'), b = document.getElementById('avi-boton'); if (!t || !b) return;
+  if (typeof getRol === 'function' && getRol() === 'viewer') { b.style.display = 'none'; return; }
+  var mio = avi_load()[avi_idAparato()];
+  t.textContent = (mio && !mio.deleted && window.Notification && Notification.permission === 'granted') ? '🟢 Avisos activados en este móvil' : 'Activar avisos en este móvil';
+}
+async function avi_suscribir(silencioso) {
+  var reg = await navigator.serviceWorker.ready;
+  var subs = avi_load(), id = avi_idAparato(), mio = subs[id];
+  var pub = mio && mio.vapidPub, priv = mio && mio.vapidPriv;
+  if (!pub || !priv) {
+    var par = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+    pub = avi_b64u(await crypto.subtle.exportKey('raw', par.publicKey));
+    priv = (await crypto.subtle.exportKey('jwk', par.privateKey)).d;
+  }
+  var sub = await reg.pushManager.getSubscription();
+  if (sub) {
+    var k = sub.options && sub.options.applicationServerKey ? avi_b64u(sub.options.applicationServerKey) : '';
+    if (k !== pub) { try { await sub.unsubscribe(); } catch (e) {} sub = null; }
+  }
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: avi_deB64u(pub) });
+  var j = sub.toJSON();
+  if (mio && mio.endpoint === j.endpoint && mio.vapidPub === pub && !mio.deleted) return false; // ya estaba al día
+  subs[id] = { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, vapidPub: pub, vapidPriv: priv, aparato: avi_nombreAparato(), updatedAt: new Date().toISOString() };
+  localStorage.setItem('app:push_subs', JSON.stringify(subs));
+  return true;
+}
+async function avi_activar() {
+  if (typeof getRol === 'function' && getRol() === 'viewer') return;
+  if (!avi_soportado()) { avisar('Este aparato no admite avisos. En el iPhone, abre GestInmo desde el icono de la pantalla de inicio (no desde Safari).'); return; }
+  try {
+    var perm = await Notification.requestPermission();
+    if (perm !== 'granted') { avisar('No has dado permiso para los avisos. Puedes activarlo en Ajustes del iPhone → Notificaciones → Patrimer.'); return; }
+    await avi_suscribir(false);
+    avi_estadoBoton();
+    avisar('✅ Avisos activados en este móvil. Se guarda en la nube en unos segundos.');
+  } catch (e) { avisar('No se pudieron activar los avisos: ' + (e && e.message ? e.message : e)); }
+}
+// Al abrir: si el permiso sigue dado, se comprueba que la suscripción siga viva (en iPhone a veces se pierde)
+setTimeout(function() {
+  try { avi_estadoBoton(); if (avi_soportado() && Notification.permission === 'granted' && avi_load()[avi_idAparato()]) avi_suscribir(true).then(avi_estadoBoton).catch(function() {}); } catch (e) {}
+}, 6000);
+
 // 03/12/2026: fecha de la copia más reciente que hay en la carpeta de Drive (o null).
 function bkd_fechaUltimaEnDrive(cb) {
   try {
@@ -28698,6 +28761,7 @@ window._refreshCurrentModule = function(key) {
     'fin:igc_patrimer': 'finanzas', // 08/11/2026
     'fin:tesoreria_manual': 'finanzas', // 11/11/2026
     'fin:objetivo_patrimonio': 'finanzas', // 11/11/2026
+    'app:push_subs': 'inicio', // 04/12/2026
     'inmuebles:incidencias': 'inmuebles', 'contratos:actas': 'contratos', // 11/11/2026
     'inmuebles:seguros_mediador': 'inmuebles', // 03/12/2026
     'patricio:emergencia': 'finanzas', // 12/11/2026

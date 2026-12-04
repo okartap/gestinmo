@@ -1,0 +1,27 @@
+# 04/12/2026 (Patry): avisos de GestInmo al móvil.
+# De momento solo la PRUEBA: se lanza a mano (botón "Run workflow") o al
+# cambiar el archivo avisos/prueba.txt.
+name: Avisos GestInmo
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'avisos/prueba.txt'
+permissions:
+  contents: read
+jobs:
+  avisar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Instalar
+        working-directory: avisos
+        run: npm install --no-audit --no-fund --silent
+      - name: Enviar aviso de prueba
+        working-directory: avisos
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+        run: node enviar.mjs prueba

@@ -88,3 +88,31 @@ self.addEventListener('fetch', function (event) {
       })
   );
 });
+
+// 04/12/2026 (Patry): AVISOS EN EL MÓVIL. Cuando llega un aviso (lo manda la
+// tarea programada de GitHub), se enseña en la pantalla de bloqueo. Al
+// tocarlo, se abre la app. En el iPhone es obligatorio enseñar siempre el
+// aviso que llega (si no, Apple corta la suscripción).
+self.addEventListener('push', function (event) {
+  var d = {};
+  try { d = event.data ? event.data.json() : {}; } catch (e) { d = { body: event.data ? event.data.text() : '' }; }
+  var titulo = d.title || 'GestInmo';
+  event.waitUntil(self.registration.showNotification(titulo, {
+    body: d.body || '',
+    icon: './icon-192.png',
+    badge: './icon-192.png',
+    tag: d.tag || undefined,
+    data: { url: d.url || './gestinmo.html' }
+  }));
+});
+
+self.addEventListener('notificationclick', function (event) {
+  event.notification.close();
+  var url = (event.notification.data && event.notification.data.url) || './gestinmo.html';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (lista) {
+      for (var i = 0; i < lista.length; i++) { if ('focus' in lista[i]) return lista[i].focus(); }
+      return self.clients.openWindow(url);
+    })
+  );
+});
