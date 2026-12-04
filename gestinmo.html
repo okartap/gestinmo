@@ -26759,7 +26759,16 @@ function dash_render() {
     // ingresos — no contaba el sueldo (bloque Trabajo de Renta Patricio).
     // Se añade aquí para que el total sea de verdad todo lo que ingresas.
     var nomAnioP = (typeof renta_totalNominaAnio === 'function') ? renta_totalNominaAnio(year).total : 0;
-    var ingAnioP = alqAnioP + otrosAnioP + nomAnioP;
+    // 04/12/2026 (Patry): + dividendos en efectivo e intereses del año (importes brutos, igual que en Renta →
+    // Capital mobiliario). Fuera: scrip en acciones, Saveback y la revalorización de fondos/planes.
+    var capAnioP = 0;
+    try {
+      (JSON.parse(localStorage.getItem('fin:acciones:patricio') || '[]') || []).forEach(function(op) { if (op && !op.deleted && op.tipo === 'dividendo' && String(op.fecha || '').slice(0, 4) === String(year)) capAnioP += parseFloat(op.divImporte) || 0; });
+      if (typeof rdiv_delAnio === 'function') rdiv_delAnio(year).forEach(function(x) { capAnioP += parseFloat(x.bruto) || 0; });
+      if (typeof rint_delAnio === 'function') rint_delAnio(year).forEach(function(x) { capAnioP += parseFloat(x.bruto) || 0; });
+      if (typeof prs_interesesAnio === 'function') prs_interesesAnio(year).forEach(function(x) { capAnioP += parseFloat(x.bruto) || 0; });
+    } catch (eCap) {}
+    var ingAnioP = alqAnioP + otrosAnioP + nomAnioP + capAnioP;
     var ingMesP = ingAnioP / 12;
     var ingDiaP = ingAnioP / 365;
     // PUNTO 122 (06/09/2026): etiquetas acortadas ("Ing. Año/Mes/Día") y sin
