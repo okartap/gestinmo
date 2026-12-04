@@ -18585,22 +18585,22 @@ function cal_finCascada(cc, fondos, resta) {
 // Una fila de empresa en la tabla: nombre | CC | FONDOS, seguida de su
 // propia fila de Total en negrita a ancho completo (mismo estilo que ya usa
 // "Total+IGC" en Patrimonio Total de Finanzas).
-function cal_finFilaEmpresa(nombre, calc) {
+function cal_finFilaEmpresa(nombre, calc, ultima) {
+  // 04/12/2026 (Patry, opción C): total grande arriba a la derecha y desglose CC/Fondos centrado debajo
   var colorCC = calc.cc < 0 ? '#e57373' : 'var(--silver-bright)';
   var colorFondos = calc.fondos < 0 ? '#e57373' : 'var(--silver-bright)';
   var colorTotal = calc.total >= 0 ? 'var(--accent-green)' : '#e57373';
-  return (
-    '<div class="res-row" style="grid-template-columns:1.2fr 1fr 1fr;">' +
-      '<div class="res-name">' + nombre + '</div>' +
-      '<div style="text-align:right;font-size:13px;font-weight:700;color:' + colorCC + ';">' + fin_fmt(calc.cc) + '</div>' +
-      '<div style="text-align:right;font-size:13px;font-weight:700;color:' + colorFondos + ';">' + fin_fmt(calc.fondos) + '</div>' +
+  var lab = 'font-size:10px;letter-spacing:1.5px;color:var(--text-secondary);';
+  var num = 'font-size:17px;font-weight:700;margin-top:2px;';
+  return '<div style="padding:12px 0;' + (ultima ? '' : 'border-bottom:1px solid var(--border);') + '">' +
+    '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;">' +
+      '<span style="font-weight:800;letter-spacing:1.5px;font-size:13px;">' + nombre + '</span>' +
+      '<span style="font-size:24px;font-weight:800;color:' + colorTotal + ';">' + fin_fmt(calc.total) + '</span>' +
     '</div>' +
-    '<div class="res-row" style="grid-template-columns:1fr;">' +
-      '<div style="display:flex;justify-content:space-between;align-items:center;font-weight:700;">' +
-        '<span>Total</span><span style="color:' + colorTotal + ';">' + fin_fmt(calc.total) + '</span>' +
-      '</div>' +
-    '</div>'
-  );
+    '<div style="display:flex;margin-top:8px;background:rgba(0,0,0,.18);border-radius:10px;padding:8px 0;text-align:center;">' +
+      '<div style="flex:1;"><div style="' + lab + '">CC</div><div style="' + num + 'color:' + colorCC + ';">' + fin_fmt(calc.cc) + '</div></div>' +
+      '<div style="flex:1;border-left:1px solid var(--border);"><div style="' + lab + '">FONDOS</div><div style="' + num + 'color:' + colorFondos + ';">' + fin_fmt(calc.fondos) + '</div></div>' +
+    '</div></div>';
 }
 
 function cal_finRender() {
@@ -18632,13 +18632,8 @@ function cal_finRender() {
 
   var tablaEl = document.getElementById('fin-financiacion-tabla');
   if (tablaEl) {
-    var html = '<div class="res-row" style="grid-template-columns:1.2fr 1fr 1fr;">' +
-      '<div class="res-head"></div>' +
-      '<div class="res-head" style="text-align:right">CC</div>' +
-      '<div class="res-head" style="text-align:right">FONDOS</div>' +
-    '</div>';
-    html += cal_finFilaEmpresa('PATRIMER', calcPatrimer);
-    if (puedePatricio) html += cal_finFilaEmpresa('PATRICIO', calcPatricio);
+    var html = cal_finFilaEmpresa('PATRIMER', calcPatrimer, !puedePatricio);
+    if (puedePatricio) html += cal_finFilaEmpresa('PATRICIO', calcPatricio, true);
     var ppTot = ppPatrimer + ppPatricio;
     if (ppTot > 0) html += '<div style="font-size:11px;color:var(--text-secondary);text-align:center;margin-top:8px;">No incluye el plan de pensiones (' + fin_fmt(ppTot) + '): no es rescatable.</div>';
     tablaEl.innerHTML = html;
