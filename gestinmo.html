@@ -22015,9 +22015,25 @@ function fin_saveAbrir(emp, fondoId, mes) {
   _finSave = { emp: emp, id: fondoId, mes: mes };
   document.getElementById('fin-save-titulo').textContent = 'Saveback de ' + fin_mesTxt(mes);
   document.getElementById('fin-save-sub').textContent = (f.nombre || 'Fondo') + (h && h.inicial ? ' · ya incluido en el Aportado' : '');
-  document.getElementById('fin-save-importe').value = numMiles_fmtDinero(h ? h.importe : (f.saveImporte != null ? f.saveImporte : 15));
+  // 05/12/2026: se mete el BRUTO; la retención (19 %) se calcula sola y al fondo va el neto.
+  var _bru = h ? (h.bruto != null ? h.bruto : h.importe) : '';
+  var _ret = h ? (h.retencion != null ? h.retencion : 0) : '';
+  document.getElementById('fin-save-importe').value = _bru !== '' ? numMiles_fmtDinero(_bru) : '';
+  var _rEl = document.getElementById('fin-save-ret');
+  _rEl.value = _ret !== '' ? numMiles_fmtDinero(_ret) : '';
+  _rEl.dataset.manual = (h && h.bruto != null && Math.abs((parseFloat(h.retencion) || 0) - Math.round((parseFloat(h.bruto) || 0) * 0.19 * 100) / 100) > 0.01) ? '1' : '';
+  fin_saveRecalc(false);
+  document.getElementById('fin-save-incl').checked = !!(h && h.inicial);
   document.getElementById('fin-save-quitar').style.display = h ? '' : 'none';
   openModalById('fin-modal-save');
+  setTimeout(function() { var el = document.getElementById('fin-save-importe'); if (el && !el.value) el.focus(); }, 150);
+}
+function fin_saveRecalc(desdeBruto) {
+  var b = parseImporteFlexible(document.getElementById('fin-save-importe').value) || 0;
+  var rEl = document.getElementById('fin-save-ret');
+  if (desdeBruto && !rEl.dataset.manual) rEl.value = b ? numMiles_fmtDinero(Math.round(b * 0.19 * 100) / 100) : '';
+  var r = parseImporteFlexible(rEl.value) || 0;
+  document.getElementById('fin-save-neto').textContent = b ? ('Al fondo entra el neto: ' + numMiles_fmtDinero(Math.round((b - r) * 100) / 100) + ' €') : '';
 }
 function fin_saveGuardar(quitar) {
   if (bloqueaSiViewer('Confirmar el Saveback')) return;
@@ -22028,18 +22044,23 @@ function fin_saveGuardar(quitar) {
   f.saveHist = f.saveHist || [];
   var i = f.saveHist.findIndex(function(x) { return x && x.mes === _finSave.mes; });
   var ant = i >= 0 ? f.saveHist[i] : null;
-  var imp = quitar === true ? 0 : (parseImporteFlexible(document.getElementById('fin-save-importe').value) || 0);
-  if (quitar !== true && imp <= 0) { avisar('Pon el importe del Saveback.'); return; }
+  var bruto = quitar === true ? 0 : (parseImporteFlexible(document.getElementById('fin-save-importe').value) || 0);
+  var ret = quitar === true ? 0 : (parseImporteFlexible(document.getElementById('fin-save-ret').value) || 0);
+  if (quitar !== true && bruto <= 0) { avisar('Pon el bruto del Saveback ("Se ha devengado").'); return; }
+  if (quitar !== true && ret >= bruto) { avisar('La retención no puede ser mayor que el bruto.'); return; }
+  var imp = Math.round((bruto - ret) * 100) / 100; // 05/12/2026: al fondo entra el NETO
   // Lo "ya incluido" (inicial) no toca el Aportado; lo demás ajusta la diferencia.
   var antImp = (ant && !ant.inicial) ? (parseFloat(ant.importe) || 0) : 0;
-  var nuevoCuenta = (ant && ant.inicial) ? 0 : imp;
+  var _incl = quitar !== true && !!(document.getElementById('fin-save-incl') || {}).checked; // 05/12/2026: "ya está sumado en el fondo"
+  var nuevoCuenta = imp;
+  if (_incl) { antImp = 0; nuevoCuenta = 0; } // ya cuadrado con el banco: el fondo no se toca
   f.aportado = Math.round(((parseFloat(f.aportado) || 0) - antImp + nuevoCuenta) * 100) / 100;
   // 08/11/2026 (Patry): el Saveback también suma (o se corrige) en el valor del fondo.
   f.valor = Math.round(((parseFloat(f.valor) || 0) - antImp + nuevoCuenta) * 100) / 100;
   if (quitar === true) { if (i >= 0) f.saveHist.splice(i, 1); }
   else {
-    var reg = { mes: _finSave.mes, importe: imp };
-    if (ant && ant.inicial) reg.inicial = true;
+    var reg = { mes: _finSave.mes, importe: imp, bruto: bruto, retencion: ret }; // importe = neto
+    if (_incl) reg.inicial = true;
     if (i >= 0) f.saveHist[i] = reg; else f.saveHist.push(reg);
   }
   f.updatedAt = new Date().toISOString();
@@ -22067,17 +22088,18 @@ function fin_savePeriodosAnio() {
 }
 // Saveback de un año (todos los fondos de Patricio) — para la Renta.
 function fin_saveTotalAnio(anio) {
-  var t = 0, n = 0;
+  var t = 0, r = 0, n = 0;
   try {
     (JSON.parse(localStorage.getItem('fin:fondos:patricio') || '[]') || []).forEach(function(f) {
       if (!f || f.deleted) return;
       // PUNTO 254 (05/10/2026): el Saveback de un mes se cobra el día 1 del
       // mes siguiente; en la renta cuenta el año del COBRO (el de diciembre
       // va al año siguiente), igual que los intereses de la cuenta.
-      (f.saveHist || []).forEach(function(h) { if (h && fin_saveAnioCobro(h.mes) === Number(anio)) { t += parseFloat(h.importe) || 0; n++; } });
+      // 05/12/2026: total = BRUTO (lo que declaras); los meses antiguos sin bruto cuentan su importe sin retención.
+      (f.saveHist || []).forEach(function(h) { if (h && fin_saveAnioCobro(h.mes) === Number(anio)) { t += parseFloat(h.bruto != null ? h.bruto : h.importe) || 0; r += parseFloat(h.retencion) || 0; n++; } });
     });
   } catch (e) {}
-  return { total: Math.round(t * 100) / 100, meses: n };
+  return { total: Math.round(t * 100) / 100, retencion: Math.round(r * 100) / 100, neto: Math.round((t - r) * 100) / 100, meses: n };
 }
 
 // ─── PUNTO 248 (05/10/2026): DCA SIMPLIFICADO Y AUTOMÁTICO ──────────────
@@ -27331,7 +27353,7 @@ function pend_calcular() {
         (JSON.parse(localStorage.getItem('fin:fondos:patricio') || '[]') || []).forEach(function(fS) {
           if (!fS || fS.deleted || !fS.saveActivo) return;
           if ((fS.saveHist || []).some(function(h) { return h && h.mes === _mAntS; })) return;
-          items.push({ icon: '💳', t: 'Saveback de ' + fin_mesTxt(_mAntS) + ' (cobrado el día 1): ¿' + fmtGlobal(fS.saveImporte != null ? fS.saveImporte : 15) + ' €?', s: (fS.nombre || 'Fondo') + ' · pulsa para confirmarlo', accion: 'saveback', fondoId: fS.id, mes: _mAntS });
+          items.push({ icon: '💳', t: 'Renta: falta el Saveback de ' + fin_mesTxt(_mAntS), s: 'Trade Republic · bruto ("Se ha devengado") y retención', accion: 'saveback', fondoId: fS.id, mes: _mAntS });
         });
       } catch (eS) {}
       // 08/11/2026: gastos antiguos sin piso (una sola vez)
@@ -31200,7 +31222,7 @@ function rint_htmlBloque(anio) {
   var h = '<div style="font-size:11px;letter-spacing:1px;color:var(--text-secondary);text-transform:uppercase;margin:16px 0 8px;text-align:center;">Trade Republic</div>';
   h += '<div style="display:flex;gap:8px;">'
     + tile('Intereses cuenta', ingotros_fmt2(totB) + ' €', 'retención ' + ingotros_fmt2(totR) + ' €')
-    + tile('Saveback tarjeta', ingotros_fmt2(sv.total) + ' €', fSave ? (sv.meses + ' mes' + (sv.meses === 1 ? '' : 'es')) : 'sin activar en Finanzas', fSave ? null : 'var(--text-secondary)')
+    + tile('Saveback tarjeta', ingotros_fmt2(sv.total) + ' €', fSave ? ('retención ' + ingotros_fmt2(sv.retencion || 0) + ' €') : 'sin activar en Finanzas', fSave ? null : 'var(--text-secondary)')
     + '</div>';
   if (faltanI || faltanS) {
     var partes = [];
@@ -31220,7 +31242,7 @@ function rint_htmlBloque(anio) {
         ? '<div style="font-size:12.5px;font-weight:700;color:var(--accent-green);">' + ingotros_fmt2(f.ri.bruto) + ' €</div><div style="font-size:9.5px;color:var(--text-secondary);">ret. ' + ingotros_fmt2(f.ri.retencion) + '</div>'
         : '<div style="font-size:12px;font-weight:700;color:#f0a830;">Falta</div>';
       var celS = !f.svAplica ? '<div style="font-size:12px;color:var(--text-secondary);">—</div>'
-        : (f.sv ? '<div style="font-size:12.5px;font-weight:700;color:var(--accent-green);">' + ingotros_fmt2(f.sv.importe) + ' €</div>' : '<div style="font-size:12px;font-weight:700;color:#f0a830;">Falta</div>');
+        : (f.sv ? '<div style="font-size:12.5px;font-weight:700;color:var(--accent-green);">' + ingotros_fmt2(f.sv.bruto != null ? f.sv.bruto : f.sv.importe) + ' €</div><div style="font-size:9.5px;color:var(--text-secondary);">ret. ' + ingotros_fmt2(f.sv.retencion || 0) + '</div>' : '<div style="font-size:12px;font-weight:700;color:#f0a830;">Falta</div>');
       var nom = fin_mesTxt(f.periodo); nom = nom.charAt(0).toUpperCase() + nom.slice(1);
       h += '<div style="display:flex;align-items:center;padding:8px 12px;border-bottom:1px solid rgba(255,255,255,0.05);">'
         + '<div style="flex:1.3;min-width:0;"><div style="font-size:12.5px;font-weight:700;color:var(--silver-bright);">' + nom + '</div><div style="font-size:9.5px;color:var(--text-secondary);">cobro 1 ' + fin_mesTxt(f.cobro).slice(0, 3) + '</div></div>'
@@ -31234,8 +31256,19 @@ function rint_htmlBloque(anio) {
   var btn = function(txt, fn) {
     return '<button onclick="' + fn + '" style="flex:1;background:rgba(255,255,255,0.06);border:1px dashed var(--border);border-radius:10px;color:var(--silver-bright);font-family:\'Rajdhani\',sans-serif;font-size:14px;font-weight:700;letter-spacing:.5px;padding:10px 6px;cursor:pointer;">' + txt + '</button>';
   };
-  h += '<div style="display:flex;gap:8px;margin-top:12px;">' + btn('＋ Intereses', 'rint_abrir()') + btn('＋ Dividendo', 'rdiv_abrir()') + '</div>';
+  h += '<div style="display:flex;gap:8px;margin-top:12px;">' + btn('＋ Intereses', 'rint_abrir()') + btn('＋ Saveback', 'rsave_abrir()') + btn('＋ Dividendo', 'rdiv_abrir()') + '</div>';
   return { html: h, bruto: totB, retencion: totR, saveback: sv.total };
+}
+// 05/12/2026 (Patry): el Saveback se mete desde aquí (Renta) y la app lo lleva al fondo (neto),
+// a Capital mobiliario (bruto y retención) y a Ingresos anuales. Abre el mes más reciente que falte.
+function rsave_abrir() {
+  var fS = null;
+  try { fS = (JSON.parse(localStorage.getItem('fin:fondos:patricio') || '[]') || []).find(function(f) { return f && !f.deleted && f.saveActivo; }) || null; } catch (e) {}
+  if (!fS) { avisar('Activa el Saveback en el fondo de Trade Republic (Finanzas → Fondos → ✎).'); return; }
+  var per = fin_savePeriodosAnio(), mes = '';
+  for (var i = per.length - 1; i >= 0 && !mes; i--) { if (!(fS.saveHist || []).some(function(h) { return h && h.mes === per[i]; })) mes = per[i]; }
+  if (!mes) mes = fin_mesAnterior();
+  fin_saveAbrir('patricio', fS.id, mes);
 }
 function rdiv_loadTodo() { try { return JSON.parse(localStorage.getItem(RDIV_KEY) || '[]') || []; } catch (e) { return []; } }
 function rdiv_delAnio(anio) {
@@ -32419,8 +32452,8 @@ function renta_calcPrevisionDatos(proy) {
   // PUNTO 250: + intereses de la cuenta (bruto y retención) + Saveback (sin retención).
   var capInt = 0, retInt = 0;
   try { rint_delAnio(renta_anio).forEach(function(x) { capInt += parseFloat(x.bruto) || 0; retInt += parseFloat(x.retencion) || 0; }); } catch (e) {}
-  var capSave = 0;
-  try { capSave = fin_saveTotalAnio(renta_anio).total; } catch (e) {}
+  var capSave = 0, retSave = 0;
+  try { var _svR = fin_saveTotalAnio(renta_anio); capSave = _svR.total; retSave = _svR.retencion || 0; } catch (e) {} // 05/12/2026: bruto + retención
   // 13/11/2026: + intereses cobrados de préstamos que ha dado Patricio.
   try { prs_interesesAnio(renta_anio).forEach(function(x) { capInt += x.bruto; retInt += x.retencion; }); } catch (e) {}
   var capitalMobiliario = capFinanzas + capManual + capInt + capSave;
@@ -32448,7 +32481,7 @@ function renta_calcPrevisionDatos(proy) {
   var cuotaGeneral = Math.max(0, calcIRPF(baseTotal) - calcIRPF(minimoFamiliar));
   var cuotaAhorro = renta_calcAhorroTramos(capitalMobiliario);
   var cuotaTotal = cuotaGeneral + cuotaAhorro;
-  retencionAcum += capFinanzas * 0.19 + retManual + retInt;
+  retencionAcum += capFinanzas * 0.19 + retManual + retInt + retSave;
   return {
     sinDatos: false, todosInm: todosInm, inmPatricio: inmPatricio, capitalMobiliario: capitalMobiliario,
     cuotaGeneral: cuotaGeneral, cuotaAhorro: cuotaAhorro, cuotaTotal: cuotaTotal,
@@ -32707,10 +32740,10 @@ function rinf_datos(anio) {
     D.dividendos.push({ fecha: x.fecha, pagador: x.pagador || 'Dividendo', bruto: rinf_num(x.bruto), ret: rinf_num(x.retencion), estimada: false });
   });
   D.dividendos.sort(function(a, b) { return String(b.fecha).localeCompare(String(a.fecha)); });
-  D.saveback = 0;
-  try { D.saveback = fin_saveTotalAnio(anio).total; } catch (e) {}
+  D.saveback = 0; D.savebackRet = 0;
+  try { var _svI = fin_saveTotalAnio(anio); D.saveback = _svI.total; D.savebackRet = _svI.retencion || 0; } catch (e) {}
   var sum = function(arr, k) { return arr.reduce(function(s, x) { return s + x[k]; }, 0); };
-  D.capTot = { bruto: rinf_num(sum(D.intereses, 'bruto') + sum(D.dividendos, 'bruto') + D.saveback), ret: rinf_num(sum(D.intereses, 'ret') + sum(D.dividendos, 'ret')) };
+  D.capTot = { bruto: rinf_num(sum(D.intereses, 'bruto') + sum(D.dividendos, 'bruto') + D.saveback), ret: rinf_num(sum(D.intereses, 'ret') + sum(D.dividendos, 'ret') + (D.savebackRet || 0)) };
 
   // 5. Ventas de inmuebles (ganancia patrimonial)
   D.ventas = [];
@@ -32936,7 +32969,7 @@ function renta_informePDF() {
       { pagador: 'Total dividendos', bruto: E(D.dividendos.reduce(function(s, x) { return s + x.bruto; }, 0)), ret: E(D.dividendos.reduce(function(s, x) { return s + x.ret; }, 0)) });
     if (D.dividendos.some(function(x) { return x.estimada; })) nota('* Retención estimada al 19 % (dividendos apuntados en Finanzas). Comprobar con el certificado del bróker.');
   }
-  if (D.saveback) { hueco(6); doc.setFontSize(8.5); txt('Saveback de Trade Republic cobrado en el año (sin retención): ' + E(D.saveback), M + 1, y); y += 6; }
+  if (D.saveback) { hueco(6); doc.setFontSize(8.5); txt('Saveback de Trade Republic cobrado en el año: ' + E(D.saveback) + (D.savebackRet ? ' · retención ' + E(D.savebackRet) : ' (sin retención)'), M + 1, y); y += 6; }
   if (!D.intereses.length && !D.dividendos.length && !D.saveback) vacio('Sin rendimientos del capital mobiliario este año.');
 
   // 5. Ventas
@@ -33039,7 +33072,7 @@ function renta_informeExcel() {
     var cap = [['Tipo', 'Fecha', 'Entidad / pagador', 'Bruto', 'Retención', 'Nota']];
     D.intereses.forEach(function(x) { cap.push(['Intereses', '01/' + String(x.fecha).slice(5, 7) + '/' + String(x.fecha).slice(0, 4), x.entidad, x.bruto, x.ret, '']); });
     D.dividendos.forEach(function(x) { cap.push(['Dividendo', rinf_fecha(x.fecha), x.pagador, x.bruto, x.ret, x.estimada ? 'Retención estimada 19 %' : '']); });
-    if (D.saveback) cap.push(['Saveback', '', 'Trade Republic', D.saveback, 0, 'Sin retención']);
+    if (D.saveback) cap.push(['Saveback', '', 'Trade Republic', D.saveback, D.savebackRet || 0, D.savebackRet ? 'Retención 19 %' : 'Sin retención']);
     cap.push(['Total', '', '', rinf_num(D.capTot.bruto), rinf_num(D.capTot.ret), '']);
     hoja('Capital mobiliario', cap, [12, 12, 30, 12, 12, 24]);
     if (D.ventas.length) {
@@ -33159,7 +33192,11 @@ if ('serviceWorker' in navigator) {
   <div class="modal">
     <div class="mtitle"><span id="fin-save-titulo">Saveback</span><span class="mclose" onclick="closeModalById('fin-modal-save')">&#10005;</span></div>
     <div id="fin-save-sub" style="font-size:12px;color:var(--text-secondary);margin:-4px 0 10px;"></div>
-    <div class="mfield"><div class="mflabel">Importe (euros)</div><input class="minput" id="fin-save-importe" type="text" inputmode="decimal" onfocus="numMiles_alEnfocar(this)" onblur="numMiles_alSalirDinero(this)"></div>
+    <!-- 05/12/2026 (Patry): bruto ("Se ha devengado" en Trade Republic) + retención 19 % → al fondo entra el neto -->
+    <div class="mfield"><div class="mflabel">Bruto · "Se ha devengado" (euros)</div><input class="minput" id="fin-save-importe" type="text" inputmode="decimal" oninput="fin_saveRecalc(true)" onfocus="numMiles_alEnfocar(this)" onblur="numMiles_alSalirDinero(this)"></div>
+    <div class="mfield"><div class="mflabel">Retención · "Impuestos" (19 %)</div><input class="minput" id="fin-save-ret" type="text" inputmode="decimal" oninput="this.dataset.manual='1';fin_saveRecalc(false)" onfocus="numMiles_alEnfocar(this)" onblur="numMiles_alSalirDinero(this)"></div>
+    <div id="fin-save-neto" style="text-align:center;font-size:13px;font-weight:700;color:var(--accent-green);margin:-2px 0 12px;"></div>
+    <label style="display:flex;align-items:center;justify-content:center;gap:8px;font-size:12.5px;color:var(--silver-bright);margin:0 0 12px;cursor:pointer;"><input type="checkbox" id="fin-save-incl" style="width:17px;height:17px;accent-color:#4caf82;"> Ya está sumado en el fondo (no sumar otra vez)</label>
     <button class="btn1" onclick="fin_saveGuardar()">Confirmar</button>
     <button class="btn2" id="fin-save-quitar" onclick="showConfirm('🗑️','Quitar Saveback','¿Quitar el Saveback de este mes?',[{label:'Quitar',cls:'danger',fn:function(){fin_saveGuardar(true);}}])" style="margin-top:8px;">Quitar este mes</button>
   </div>
