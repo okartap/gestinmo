@@ -6786,6 +6786,12 @@ no interferir con él. Ver det_padronAbrirBaja()/det_padronConfirmarBaja(). -->
     <div id="fin-urbanitae-body">
     <!-- PUNTO 230 (03/10/2026): resumen de la cartera de Urbanitae arriba,
     las fichas debajo. -->
+    <!-- 09/12/2026 (Patry): subir el boletín mensual de Urbanitae (PDF) y sacar el avance de cada proyecto -->
+    <div id="urbbol-zona" style="text-align:center;margin:4px 0 10px;">
+      <button onclick="document.getElementById('urbbol-file').click()" style="background:none;border:1px solid #5b8dee;color:#5b8dee;border-radius:12px;padding:10px 16px;font-weight:700;font-size:13px;cursor:pointer;width:100%;max-width:360px;">📋 Subir boletín mensual (PDF)</button>
+      <div id="urbbol-ultimo" style="font-size:11px;color:var(--text-secondary);margin-top:5px;"></div>
+      <input type="file" id="urbbol-file" accept="application/pdf,.pdf" style="display:none" onchange="urbbol_leer(this)">
+    </div>
     <div id="fin-urbanitae-resumen"></div>
     <div id="fin-urbanitae-lista"></div>
     <!-- PUNTO 163 (10/09/2026): mismo estilo que "Total Liquidez". -->
@@ -23071,6 +23077,7 @@ function fin_renderUrbanitae() {
     html += '</div></div>';
   }
   lista.innerHTML = html;
+  try { var _ub = document.getElementById('urbbol-ultimo'), _um = ''; data.forEach(function(x) { var a = x && !x.deleted && urbav_ultimo(x); if (a && a.mes > _um) _um = a.mes; }); if (_ub) _ub.textContent = _um ? 'Último boletín: ' + URBAV_MESES[parseInt(_um.slice(5, 7), 10) - 1] + ' ' + _um.slice(0, 4) : ''; } catch (eU) {}
   fin_urbanitaeRenderResumen(data);
   if (totEl) {
     totEl.style.display = 'flex';
@@ -23096,13 +23103,97 @@ function urbav_html(u, i, venc) {
   if (tPct !== null) h += '<div style="height:8px;"></div>' + fila('⏳ Tiempo del plazo', tPct + ' %') + barra(tPct, '#7a849e');
   if (ult && tPct !== null) {
     var dif = Math.round(parseFloat(ult.pct) || 0) - tPct;
-    var est = dif >= -5 ? ['✅ Va a buen ritmo (' + (dif >= 0 ? '+' : '−') + Math.abs(dif) + ' puntos)', 'var(--accent-green)']
-      : dif >= -15 ? ['⚠️ Va algo lento (−' + Math.abs(dif) + ' puntos)', '#e8c062'] : ['⚠️ Va con retraso (−' + Math.abs(dif) + ' puntos)', '#e57373'];
+    var _pt = Math.abs(dif) === 1 ? ' punto)' : ' puntos)';
+    var est = dif >= -5 ? ['✅ Va a buen ritmo (' + (dif > 0 ? '+' : dif < 0 ? '−' : '') + Math.abs(dif) + _pt, 'var(--accent-green)']
+      : dif >= -15 ? ['⚠️ Va algo lento (−' + Math.abs(dif) + _pt, '#e8c062'] : ['⚠️ Va con retraso (−' + Math.abs(dif) + _pt, '#e57373'];
     h += '<div style="text-align:center;font-size:11.5px;font-weight:700;margin-top:7px;color:' + est[1] + ';">' + est[0] + '</div>';
   }
+  if (ult && ult.com != null) h += '<div style="text-align:center;font-size:11px;color:var(--silver-bright);margin-top:5px;">🏷️ Comercialización <b>' + Math.round(parseFloat(ult.com) || 0) + ' %</b></div>';
   var mTxt = ult ? 'Informe de ' + URBAV_MESES[parseInt(ult.mes.slice(5, 7), 10) - 1] + ' ' + ult.mes.slice(0, 4) + ' · ' : '';
   h += '<div style="text-align:center;font-size:10.5px;color:var(--text-secondary);margin-top:4px;">' + mTxt + '<span onclick="urbav_abrir(' + i + ')" style="color:#5b8dee;cursor:pointer;">' + (ult ? '✎ Actualizar' : '＋ Añadir informe mensual') + '</span></div>';
   return h + '</div>';
+}
+// 09/12/2026 (Patry): lectura del boletín mensual de Urbanitae (PDF). Se usa pdf.js (cdnjs) para sacar el
+// texto; de cada "Proyecto NOMBRE (DEUDA)" se toma su "Avance de obra X% · Comercialización Y%" (van en el
+// mismo orden en el boletín). Se emparejan con tus proyectos por nombre y se enseñan para revisar antes de guardar.
+var _urbbol = null;
+function urbbol_cargarPdfjs(cb) {
+  if (window.pdfjsLib) return cb();
+  var sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+  sc.onload = function() { try { window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; } catch (e) {} cb(); };
+  sc.onerror = function() { avisar('No se ha podido cargar el lector de PDF. Comprueba la conexión y vuelve a intentarlo.'); };
+  document.head.appendChild(sc);
+}
+function urbbol_norm(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' '); }
+function urbbol_tokens(t) {
+  var trad = { olives: 'olivos', olive: 'olivos', walk: 'paseo', olivo: 'olivos' };
+  return urbbol_norm(t).split(/\s+/).map(function(w) { return trad[w] || w; }).filter(function(w) { return w.length >= 4 && ['project', 'proyecto', 'deuda'].indexOf(w) < 0; });
+}
+function urbbol_parse(texto) {
+  var meses = URBAV_MESES, r = { mes: '', proyectos: [] };
+  var mm = texto.match(/Bolet[ií]n informativo\s+([A-Za-zÁÉÍÓÚáéíóú]+)\s+(\d{4})/i);
+  if (mm) { var ix = meses.indexOf(urbbol_norm(mm[1]).trim()); if (ix >= 0) r.mes = mm[2] + '-' + String(ix + 1).padStart(2, '0'); }
+  var heads = [], re1 = /\|\s*Proyecto\s+([^\n(|]+?)\s*\(DEUDA\)/g, m;
+  while ((m = re1.exec(texto))) heads.push(m[1].trim());
+  var pares = [], re2 = /Avance de obra\s*(\d+(?:[.,]\d+)?)\s*%\s*Comercializaci[oó]n\s*(\d+(?:[.,]\d+)?)\s*%/g;
+  while ((m = re2.exec(texto))) pares.push([parseFloat(m[1].replace(',', '.')), parseFloat(m[2].replace(',', '.'))]);
+  if (heads.length && heads.length === pares.length) heads.forEach(function(h, k) { r.proyectos.push({ nombre: h, obra: pares[k][0], com: pares[k][1] }); });
+  return r;
+}
+function urbbol_leer(input) {
+  var f = input.files && input.files[0]; input.value = ''; if (!f) return;
+  urbbol_cargarPdfjs(function() {
+    var rd = new FileReader();
+    rd.onload = function() {
+      window.pdfjsLib.getDocument({ data: new Uint8Array(rd.result) }).promise.then(function(doc) {
+        var pags = []; for (var p = 1; p <= doc.numPages; p++) pags.push(doc.getPage(p).then(function(pg) { return pg.getTextContent(); }).then(function(c) { return c.items.map(function(i) { return i.str + (i.hasEOL ? '\n' : ' '); }).join(''); }));
+        return Promise.all(pags);
+      }).then(function(textos) { urbbol_mostrar(urbbol_parse(textos.join('\n'))); })
+        .catch(function(e) { avisar('No se ha podido leer el PDF: ' + (e && e.message ? e.message : e)); });
+    };
+    rd.readAsArrayBuffer(f);
+  });
+}
+function urbbol_mostrar(res) {
+  if (!res.proyectos.length) { avisar('No he encontrado el avance de los proyectos en este PDF. ¿Es el boletín mensual de Urbanitae?'); return; }
+  var data = fin_load('fin:urbanitae'), usados = {}, filas = [], sinApp = [];
+  res.proyectos.forEach(function(bp) {
+    var tb = urbbol_tokens(bp.nombre), mejor = -1, pts = 0;
+    data.forEach(function(u, i) { if (!u || u.deleted || u.estado === 'cobrado' || usados[i]) return; var tu = urbbol_tokens(u.nombre), c = tu.filter(function(w) { return tb.indexOf(w) >= 0; }).length; if (c > pts) { pts = c; mejor = i; } });
+    if (mejor >= 0) { usados[mejor] = 1; filas.push({ i: mejor, nombre: data[mejor].nombre, bol: bp.nombre, obra: bp.obra, com: bp.com }); } else sinApp.push(bp.nombre);
+  });
+  _urbbol = { filas: filas };
+  var sel = document.getElementById('urbbol-mes'), hoy = new Date(), op = '';
+  for (var k = 0; k < 24; k++) { var d = new Date(hoy.getFullYear(), hoy.getMonth() - k, 1), ym = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); op += '<option value="' + ym + '">' + URBAV_MESES[d.getMonth()] + ' ' + d.getFullYear() + '</option>'; }
+  sel.innerHTML = op; if (res.mes) sel.value = res.mes;
+  var inp = 'width:62px;background:var(--navy-mid);border:1px solid var(--border);border-radius:8px;padding:6px;text-align:center;color:var(--silver-bright);font-size:14px;';
+  var h = '<div style="display:flex;font-size:10px;letter-spacing:1px;color:var(--text-secondary);padding:4px 2px;"><span style="flex:1;">PROYECTO</span><span style="width:70px;text-align:center;">OBRA %</span><span style="width:70px;text-align:center;">VENTAS %</span></div>';
+  filas.forEach(function(f, k) {
+    var ant = urbav_ultimo(data[f.i]);
+    h += '<div style="display:flex;align-items:center;padding:7px 2px;border-top:1px solid var(--border);"><div style="flex:1;min-width:0;font-size:13px;color:var(--silver-bright);">' + notas_esc(f.nombre) + '<div style="font-size:10.5px;color:var(--text-secondary);">' + (urbbol_norm(f.bol).trim() !== urbbol_norm(f.nombre).replace(/\s*project\s*/, ' ').trim() ? 'boletín: ' + notas_esc(f.bol) + ' · ' : '') + (ant ? 'antes ' + Math.round(ant.pct) + ' %' : 'sin dato') + '</div></div>'
+      + '<div style="width:70px;text-align:center;"><input id="urbbol-o' + k + '" value="' + f.obra + '" inputmode="decimal" style="' + inp + '"></div>'
+      + '<div style="width:70px;text-align:center;"><input id="urbbol-c' + k + '" value="' + f.com + '" inputmode="decimal" style="' + inp + '"></div></div>';
+  });
+  document.getElementById('urbbol-filas').innerHTML = h;
+  document.getElementById('urbbol-nota').innerHTML = (sinApp.length ? '⚠️ En el boletín pero no en tu app: ' + sinApp.map(notas_esc).join(', ') + '<br>' : '') + 'Revisa los datos y pulsa Guardar.';
+  openModalById('urbbol-modal');
+}
+function urbbol_guardar() {
+  if (!_urbbol) return;
+  var data = fin_load('fin:urbanitae'), mes = document.getElementById('urbbol-mes').value, n = 0;
+  _urbbol.filas.forEach(function(f, k) {
+    var u = data[f.i]; if (!u) return;
+    var o = parseFloat(String(document.getElementById('urbbol-o' + k).value).replace(',', '.')), c = parseFloat(String(document.getElementById('urbbol-c' + k).value).replace(',', '.'));
+    if (isNaN(o) || o < 0 || o > 100) return;
+    u.avances = (u.avances || []).filter(function(a) { return a && a.mes !== mes; });
+    var reg = { mes: mes, pct: Math.round(o * 10) / 10 }; if (!isNaN(c) && c >= 0 && c <= 100) reg.com = Math.round(c * 10) / 10;
+    u.avances.push(reg); u.avances.sort(function(x, y) { return x.mes < y.mes ? -1 : 1; });
+    u.updatedAt = new Date().toISOString(); n++;
+  });
+  fin_save('fin:urbanitae', data);
+  closeModalById('urbbol-modal');
+  fin_renderUrbanitae();
+  showToast('✅ Boletín guardado: ' + n + ' proyecto' + (n === 1 ? '' : 's'));
 }
 var _urbavIdx = null;
 function urbav_abrir(i) {
@@ -23125,8 +23216,10 @@ function urbav_guardar() {
   var mes = document.getElementById('urbav-mes').value;
   var pct = parseFloat(String(document.getElementById('urbav-pct').value).replace(',', '.'));
   if (isNaN(pct) || pct < 0 || pct > 100) { avisar('Pon el % de obra realizada (de 0 a 100).'); return; }
+  var _prev = (u.avances || []).find(function(a) { return a && a.mes === mes; });
   u.avances = (u.avances || []).filter(function(a) { return a && a.mes !== mes; });
-  u.avances.push({ mes: mes, pct: Math.round(pct * 10) / 10 });
+  var _reg = { mes: mes, pct: Math.round(pct * 10) / 10 }; if (_prev && _prev.com != null) _reg.com = _prev.com;
+  u.avances.push(_reg);
   u.avances.sort(function(x, y) { return x.mes < y.mes ? -1 : 1; });
   u.updatedAt = new Date().toISOString();
   fin_save('fin:urbanitae', data);
@@ -33296,6 +33389,16 @@ if ('serviceWorker' in navigator) {
     <div class="mfield"><div class="mflabel">Obra realizada (%)</div><input class="minput" id="urbav-pct" type="text" inputmode="decimal" placeholder="Ej. 35"></div>
     <button class="btn1" onclick="urbav_guardar()">Guardar</button>
     <button class="btn2" onclick="closeModalById('urbav-modal')" style="margin-top:8px;">Cancelar</button>
+  </div>
+</div>
+<div class="moverlay" id="urbbol-modal" style="z-index:9000;">
+  <div class="modal">
+    <div class="mtitle"><span id="urbbol-titulo">Boletín de Urbanitae</span><span class="mclose" onclick="closeModalById('urbbol-modal')">&#10005;</span></div>
+    <div class="mfield"><div class="mflabel">Mes del boletín</div><select class="minput sel-centrado" id="urbbol-mes"></select></div>
+    <div id="urbbol-filas"></div>
+    <div id="urbbol-nota" style="font-size:11px;color:var(--text-secondary);text-align:center;margin:8px 0 10px;"></div>
+    <button class="btn1" onclick="urbbol_guardar()">Guardar todos</button>
+    <button class="btn2" onclick="closeModalById('urbbol-modal')" style="margin-top:8px;">Cancelar</button>
   </div>
 </div>
 <div class="moverlay" id="rint-modal" style="z-index:9000;">
