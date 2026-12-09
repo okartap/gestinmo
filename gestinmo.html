@@ -27384,6 +27384,15 @@ function pend_calcular() {
         });
         if (_malA.length) items.push({ icon: '⚠️', t: _malA.length === 1 ? 'Un contrato tiene un arrendador que no es el dueño del piso' : _malA.length + ' contratos tienen un arrendador que no es el dueño del piso', s: _malA.join(' · ') + ' · revisa el arrendador del contrato o el propietario del piso', accion: 'contratos_lista' });
       } catch (eAD) {}
+      // 09/12/2026 (Patry): igual que los cobros de Patricio, aviso si falta la facturación del mes de Patrimer
+      // (Facturación → Histórico). Solo si el histórico ya ha llegado de la nube, para no avisar en falso.
+      try {
+        var _ymF = new Date(), _ymFac = _ymF.getFullYear() + '-' + String(_ymF.getMonth() + 1).padStart(2, '0');
+        var _histP = JSON.parse(localStorage.getItem('facturacion:historico:patrimer') || '[]') || [];
+        var _facP = JSON.parse(localStorage.getItem('facturacion:facturas') || '[]') || [];
+        var _hayF = _histP.some(function(h) { return h && !h.deleted && h.mes === _ymFac && (parseFloat(h.importe) || 0) > 0; }) || _facP.some(function(f) { return f && !f.deleted && f.mes === _ymFac; });
+        if (_histP.length && !_hayF) items.push({ icon: '🧾', t: 'Falta la facturación de ' + RENTA_MESES_NOMBRE[_ymF.getMonth()].toLowerCase() + ' ' + _ymF.getFullYear(), s: 'Facturación → Histórico · importe facturado del mes', accion: 'facturacion_mes', empresa: 'patrimer', mes: _ymFac });
+      } catch (eFac) {}
       if (pRenta.alquileres) items.push({ icon: '📋', t: 'Renta: faltan los cobros de ' + pRenta.alquileres.mes.toLowerCase() + ' (' + pRenta.alquileres.faltan + ' de ' + pRenta.alquileres.total + ' inmuebles)', s: 'Renta Patricio → Cobros mensuales → "Guardar este mes"', accion: 'renta_datos', bloque: 'bloque-alqmen', empresa: 'patricio' });
     }
   } catch (e) {}
@@ -27415,7 +27424,7 @@ function pend_calcular() {
   var _nivel = function(it) {
     if (it.icon === '🚨' || it.accion === 'nube' || it.accion === 'copia_drive' || it.icon === '💾' || it.icon === '🔒') return 1;
     if (['contrato', 'ipc', 'subida', 'saveback', 'patrimonio_snapshot'].indexOf(it.accion) >= 0) return 2;
-    if (it.accion === 'renta_datos' || it.accion === 'intereses') return 3;
+    if (it.accion === 'renta_datos' || it.accion === 'intereses' || it.accion === 'facturacion_mes') return 3;
     return 4;
   };
   items.forEach(function(it, k) { it._n = _nivel(it); it._k = k; });
@@ -28393,7 +28402,7 @@ function pend_render() {
     return;
   }
   card.style.display = 'flex';
-  card.innerHTML = '⚠️ Tienes <b style="color:var(--silver-bright);">' + items.length + '</b> ' + (items.length === 1 ? 'cosa pendiente' : 'cosas pendientes') + ' de gestionar <span style="color:var(--silver-dim);">›</span>';
+  card.innerHTML = '⚠️ Tienes <b style="color:var(--silver-bright);">' + items.length + '</b> ' + (items.length === 1 ? 'tarea pendiente' : 'tareas pendientes') + ' de gestionar <span style="color:var(--silver-dim);">›</span>';
   if (contador) contador.textContent = '(' + items.length + ')';
   body.innerHTML = items.map(function(it, i) {
     var btn = it.accion ? '<button class="btn-secondary" style="width:auto;padding:6px 12px;font-size:11px;margin:6px 0 0;" onclick="pend_gestionar(' + i + ')">Gestionar →</button>' : '';
@@ -28497,6 +28506,10 @@ function pend_gestionar(i) {
     fin_ppConfirmar(it.fondoId, it.anio, true); // 11/11/2026 (I2)
   } else if (it.accion === 'intereses') {
     if (typeof rint_abrir === 'function') rint_abrir(it.mes);
+  } else if (it.accion === 'facturacion_mes') {
+    // 09/12/2026: Patrimer → Facturación, con la ventana del mes en curso abierta
+    showModule('cobros');
+    setTimeout(function() { try { fac_abrirNuevoHistorico(); } catch (e) {} }, 400);
   } else if (it.accion === 'renta_datos') {
     // PUNTO 246: lleva a Renta Patricio, al año y mes en curso, con la tarjeta abierta.
     if (typeof saveProfile === 'function') saveProfile('patricio');
