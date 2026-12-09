@@ -15936,7 +15936,10 @@ function fac_resumenAnual(year, facturas) {
     if (v4 > 0) ultimos4.push(v4);
   }
   var mediaMes = ultimos4.length > 0 ? ultimos4.reduce(function(s,v){return s+v;},0) / ultimos4.length : 0;
-  var prevision = (mediaMes * 12) + rentaRusticoAnual;
+  // 09/12/2026 (Patry): la previsión ya no proyecta la media hacia atrás. Antes era media × 12 y,
+  // como las rentas suben a lo largo del año, salía por encima de lo real (en 2026, 3.180,76 € de más).
+  // Ahora: lo ya facturado + la media de los últimos meses × los meses que faltan. En diciembre = lo real.
+  var prevision = acumActualUrbano + (mediaMes * Math.max(0, 12 - ultimoMes)) + rentaRusticoAnual;
 
   return {
     year: year,
