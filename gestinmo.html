@@ -23065,6 +23065,7 @@ function fin_renderUrbanitae() {
       importe: fin_fmt(capital) });
     html += '<div style="margin-left:26px;">';
     html += '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 8px;margin-top:8px;">' + celdas.join('') + '</div>';
+    if (!cobrado) html += urbav_html(u, i, vencDate); // 09/12/2026: obra vs tiempo (opción B)
     html += '<div style="font-size:10.5px;color:var(--text-secondary);margin-top:6px;">Resultado previsto: <b style="color:var(--accent-green);">' + fin_fmt(r.bruto) + ' brutos · ' + fin_fmt(r.neto) + ' netos</b></div>';
     if (u.detalle) html += '<div style="font-size:11px;color:var(--silver-dim);margin-top:4px;padding-top:6px;border-top:1px solid var(--border);">' + notas_esc(u.detalle) + '</div>';
     html += '</div></div>';
@@ -23078,6 +23079,59 @@ function fin_renderUrbanitae() {
   }
   fin_calcPatrimonio();
   fin_renderUltimaActualizacion();
+}
+// 09/12/2026 (Patry, opción B): avance de obra según los informes mensuales de Urbanitae frente al
+// tiempo del plazo que ya ha pasado (de la fecha de inversión al vencimiento de Urbanitae o del contrato).
+// Cada informe se guarda en u.avances = [{ mes:'AAAA-MM', pct }] dentro de fin:urbanitae.
+var URBAV_MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+function urbav_ultimo(u) { var a = (u && u.avances || []).filter(function(x) { return x && x.mes; }).sort(function(x, y) { return x.mes < y.mes ? -1 : 1; }); return a.length ? a[a.length - 1] : null; }
+function urbav_html(u, i, venc) {
+  var barra = function(pct, color) { return '<div style="height:10px;border-radius:6px;background:var(--border);overflow:hidden;"><div style="height:100%;width:' + Math.max(0, Math.min(100, pct)) + '%;background:' + color + ';border-radius:6px;"></div></div>'; };
+  var fila = function(t, v) { return '<div style="display:flex;justify-content:space-between;font-size:11px;margin:0 0 4px;"><span>' + t + '</span><b style="color:var(--silver-bright);">' + v + '</b></div>'; };
+  var tPct = null;
+  try { var ini = new Date(u.fecha + 'T00:00:00'); if (venc && !isNaN(ini.getTime()) && venc > ini) tPct = Math.max(0, Math.min(100, Math.round((Date.now() - ini.getTime()) / (venc.getTime() - ini.getTime()) * 100))); } catch (e) {}
+  var ult = urbav_ultimo(u), h = '<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border);">';
+  if (ult) { var oP = Math.round(parseFloat(ult.pct) || 0); h += fila('🏗️ Obra', oP + ' %') + barra(oP, 'var(--accent-green)'); }
+  else h += fila('🏗️ Obra', 'sin informe') + barra(0, 'var(--accent-green)');
+  if (tPct !== null) h += '<div style="height:8px;"></div>' + fila('⏳ Tiempo del plazo', tPct + ' %') + barra(tPct, '#7a849e');
+  if (ult && tPct !== null) {
+    var dif = Math.round(parseFloat(ult.pct) || 0) - tPct;
+    var est = dif >= -5 ? ['✅ Va a buen ritmo (' + (dif >= 0 ? '+' : '−') + Math.abs(dif) + ' puntos)', 'var(--accent-green)']
+      : dif >= -15 ? ['⚠️ Va algo lento (−' + Math.abs(dif) + ' puntos)', '#e8c062'] : ['⚠️ Va con retraso (−' + Math.abs(dif) + ' puntos)', '#e57373'];
+    h += '<div style="text-align:center;font-size:11.5px;font-weight:700;margin-top:7px;color:' + est[1] + ';">' + est[0] + '</div>';
+  }
+  var mTxt = ult ? 'Informe de ' + URBAV_MESES[parseInt(ult.mes.slice(5, 7), 10) - 1] + ' ' + ult.mes.slice(0, 4) + ' · ' : '';
+  h += '<div style="text-align:center;font-size:10.5px;color:var(--text-secondary);margin-top:4px;">' + mTxt + '<span onclick="urbav_abrir(' + i + ')" style="color:#5b8dee;cursor:pointer;">' + (ult ? '✎ Actualizar' : '＋ Añadir informe mensual') + '</span></div>';
+  return h + '</div>';
+}
+var _urbavIdx = null;
+function urbav_abrir(i) {
+  var data = fin_load('fin:urbanitae'), u = data[i]; if (!u) return;
+  _urbavIdx = i;
+  document.getElementById('urbav-titulo').textContent = 'Avance de obra · ' + (u.nombre || 'Proyecto');
+  var sel = document.getElementById('urbav-mes'), hoy = new Date(), op = '';
+  for (var k = 0; k < 24; k++) { var d = new Date(hoy.getFullYear(), hoy.getMonth() - k, 1), ym = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); op += '<option value="' + ym + '">' + URBAV_MESES[d.getMonth()] + ' ' + d.getFullYear() + '</option>'; }
+  sel.innerHTML = op;
+  var ult = urbav_ultimo(u);
+  // por defecto, el mes anterior (el informe de un mes llega a principios del siguiente)
+  var dAnt = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1); sel.value = dAnt.getFullYear() + '-' + String(dAnt.getMonth() + 1).padStart(2, '0');
+  document.getElementById('urbav-pct').value = '';
+  sel.onchange = function() { var x = (u.avances || []).find(function(a) { return a && a.mes === sel.value; }); document.getElementById('urbav-pct').value = x ? String(x.pct).replace('.', ',') : ''; };
+  sel.onchange();
+  openModalById('urbav-modal');
+}
+function urbav_guardar() {
+  var data = fin_load('fin:urbanitae'), u = data[_urbavIdx]; if (!u) return;
+  var mes = document.getElementById('urbav-mes').value;
+  var pct = parseFloat(String(document.getElementById('urbav-pct').value).replace(',', '.'));
+  if (isNaN(pct) || pct < 0 || pct > 100) { avisar('Pon el % de obra realizada (de 0 a 100).'); return; }
+  u.avances = (u.avances || []).filter(function(a) { return a && a.mes !== mes; });
+  u.avances.push({ mes: mes, pct: Math.round(pct * 10) / 10 });
+  u.avances.sort(function(x, y) { return x.mes < y.mes ? -1 : 1; });
+  u.updatedAt = new Date().toISOString();
+  fin_save('fin:urbanitae', data);
+  closeModalById('urbav-modal');
+  fin_renderUrbanitae();
 }
 // PUNTO 100.6 (06/09/2026): fecha de vencimiento = fecha de inversión + plazo
 // en meses. Devuelve null si falta cualquiera de los dos datos.
@@ -33232,6 +33286,16 @@ if ('serviceWorker' in navigator) {
     <label style="display:flex;align-items:center;justify-content:center;gap:8px;font-size:12.5px;color:var(--silver-bright);margin:0 0 12px;cursor:pointer;"><input type="checkbox" id="fin-save-incl" style="width:17px;height:17px;accent-color:#4caf82;"> Ya está sumado en el fondo (no sumar otra vez)</label>
     <button class="btn1" onclick="fin_saveGuardar()">Confirmar</button>
     <button class="btn2" id="fin-save-quitar" onclick="showConfirm('🗑️','Quitar Saveback','¿Quitar el Saveback de este mes?',[{label:'Quitar',cls:'danger',fn:function(){fin_saveGuardar(true);}}])" style="margin-top:8px;">Quitar este mes</button>
+  </div>
+</div>
+<!-- 09/12/2026 (Patry): avance de obra de un proyecto de Urbanitae (informe mensual) -->
+<div class="moverlay" id="urbav-modal" style="z-index:9000;">
+  <div class="modal">
+    <div class="mtitle"><span id="urbav-titulo">Avance de obra</span><span class="mclose" onclick="closeModalById('urbav-modal')">&#10005;</span></div>
+    <div class="mfield"><div class="mflabel">Mes del informe</div><select class="minput sel-centrado" id="urbav-mes"></select></div>
+    <div class="mfield"><div class="mflabel">Obra realizada (%)</div><input class="minput" id="urbav-pct" type="text" inputmode="decimal" placeholder="Ej. 35"></div>
+    <button class="btn1" onclick="urbav_guardar()">Guardar</button>
+    <button class="btn2" onclick="closeModalById('urbav-modal')" style="margin-top:8px;">Cancelar</button>
   </div>
 </div>
 <div class="moverlay" id="rint-modal" style="z-index:9000;">
