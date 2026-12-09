@@ -28615,20 +28615,40 @@ function dash_rentasCalc(emp) {
   } catch (e) {}
   return r;
 }
+// 09/12/2026 (Patry): "Rentas al mes / al año" salen de lo FACTURADO este año (sin IVA ni
+// suministros ni IBI), no de los contratos: al año = facturado en el año en curso (urbano + rústicas,
+// igual que el Historial de facturas, sin dividendos); al mes = eso ÷ meses facturados.
+function dash_rentasFact(emp, year) {
+  var r = { total: 0, meses: 0 };
+  try {
+    var hist = (typeof fac_loadHistorico === 'function') ? fac_loadHistorico() : [];
+    var facs = emp === 'patrimer' ? (JSON.parse(localStorage.getItem('facturacion:facturas') || '[]') || []) : [];
+    var rusReal = false;
+    if (emp === 'patrimer') { try { rusReal = !!(rus_loadHistorico() || {})[String(year)]; } catch (e) {} }
+    for (var m = 1; m <= 12; m++) {
+      var ym = year + '-' + String(m).padStart(2, '0');
+      var v = facs.filter(function(f) { return f && !f.deleted && f.mes === ym && !f.manual; }).reduce(function(a, f) { return a + (f.total || 0); }, 0);
+      if (v === 0) { var h = hist.find(function(x) { return x && !x.deleted && x.mes === ym; }); if (h) v = parseFloat(h.importe) || 0; }
+      if (v > 0) { r.meses++; r.total += v; if (rusReal) { try { r.total += rus_totalMes(year, m) || 0; } catch (e) {} } }
+    }
+  } catch (e) {}
+  return r;
+}
 function dash_rentasRender() {
   var el = document.getElementById('dash-rentas'); if (!el) return;
   var emp = localStorage.getItem('patrimer:empresa') || 'patrimer';
-  var r = dash_rentasCalc(emp);
-  if (!(r.mes > 0) && !(r.rus > 0)) { el.innerHTML = ''; return; }
+  var r = dash_rentasCalc(emp); // contratos: solo para el nº de VIV/RUS del centro
+  var fa = dash_rentasFact(emp, new Date().getFullYear());
+  if (!(fa.total > 0) && !(r.mes > 0) && !(r.rus > 0)) { el.innerHTML = ''; return; }
   var f = function(v) { return fmtGlobal(Math.round(v)) + ' €'; };
   var tiposTxt = r.n + ' VIV' + (r.nRus > 0 ? ' · ' + r.nRus + ' RUS' : ''); // 02/12/2026 (Patry)
   // 03/12/2026 (Patry): versión compacta — una sola fila, el nº de pisos en el centro
   var lab = 'font-size:9.5px;color:var(--silver-mid);letter-spacing:.5px;line-height:1.1;';
   var num = 'font-size:17px;font-weight:700;line-height:1.15;';
   el.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;text-align:center;margin:-8px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--border);">'
-    + '<div style="flex:1;"><div style="' + lab + '">RENTAS AL MES</div><div style="' + num + 'color:var(--accent-green);">' + f(r.mes) + '</div></div>'
+    + '<div style="flex:1;"><div style="' + lab + '">RENTAS AL MES</div><div style="' + num + 'color:var(--accent-green);">' + (fa.meses ? f(fa.total / fa.meses) : '—') + '</div></div>'
     + '<div style="flex:0 0 auto;font-size:10px;color:var(--text2);line-height:1.25;padding:0 4px;">' + tiposTxt + (r.rus > 0 ? '<br>rúst. ' + f(r.rus) + '/año' : '') + '</div>'
-    + '<div style="flex:1;"><div style="' + lab + '">RENTAS AL AÑO</div><div style="' + num + 'color:var(--silver-bright);">' + f(r.mes * 12 + r.rus) + '</div></div></div>';
+    + '<div style="flex:1;"><div style="' + lab + '">RENTAS AL AÑO</div><div style="' + num + 'color:var(--silver-bright);">' + (fa.meses ? f(fa.total) : '—') + '</div></div></div>';
 }
 function dash_buildChart(year, facturas, _reintentado) {
   try { dash_rentasRender(); } catch (e) {}
