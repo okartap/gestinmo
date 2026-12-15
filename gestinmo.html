@@ -26125,13 +26125,17 @@ function divcal_valorOp(op) {
   return vr + (parseFloat(op.scripSobrantes) || 0);
 }
 
-function divcal_datos() {
+function divcal_datos(atras) {
+  // 15/12/2026: "atras" (meses) solo lo usa el aviso de Pendientes, para ver también los cobros
+  // previstos de los meses anteriores que siguen sin apuntar. El Calendario lo llama sin nada (0).
+  atras = Math.max(0, parseInt(atras, 10) || 0);
   var ops = fin_visibles('fin:acciones').filter(function(o) { return o && o.ticker && o.fecha; });
   var hoy = new Date(); hoy.setHours(0, 0, 0, 0);
   var hoyS = divcal_ymd(hoy);
-  var mes0 = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+  var mes0 = new Date(hoy.getFullYear(), hoy.getMonth() - atras, 1);
   var mes0S = divcal_ymd(mes0);
-  var baseIniS = divcal_ymd(new Date(hoy.getFullYear() - 1, hoy.getMonth(), 1));
+  var mesActS = divcal_ymd(new Date(hoy.getFullYear(), hoy.getMonth(), 1));
+  var baseIniS = divcal_ymd(new Date(hoy.getFullYear() - 1, hoy.getMonth() - atras, 1));
   var finVentana = divcal_ymd(new Date(hoy.getFullYear() + 1, hoy.getMonth(), 1)); // exclusivo
   // Acciones que se tenían en una fecha (antes de ese día)
   var accionesEn = function(t, antesDe) {
@@ -26166,7 +26170,7 @@ function divcal_datos() {
   // 2) Previsto: lo cobrado hace un año, ajustado a las acciones de hoy
   var base12 = 0;
   pagos.forEach(function(o) {
-    if (o.fecha < baseIniS || o.fecha >= mes0S) return;
+    if (o.fecha < baseIniS || o.fecha >= mesActS) return;
     base12 += divcal_valorOp(o);
     if (!(accionesHoy[o.ticker] > 0)) return; // ya no se tiene esa acción
     var antes = accionesEn(o.ticker, o.fecha);
@@ -27542,11 +27546,15 @@ function pend_calcular() {
           if (typeof divcal_datos !== 'function') return;
           if (typeof usuarioPuedeEmpresa === 'function' && !usuarioPuedeEmpresa(_empD)) return;
           var _D = null;
-          try { window._finEmpForzada = _empD; _D = divcal_datos(); } finally { window._finEmpForzada = null; }
+          var _opsD = [];
+          try { window._finEmpForzada = _empD; _D = divcal_datos(3); _opsD = fin_visibles('fin:acciones') || []; } finally { window._finEmpForzada = null; } // 15/12/2026: 3 meses hacia atrás
           if (!_D) return;
           _D.ev.forEach(function(e) {
             var hoyD = e.fecha === _D.hoyS && (e.estado === 'previsto' || e.estado === 'confirmado');
             if (!hoyD && e.estado !== 'sinApuntar') return;
+            // Si ya hay un cobro apuntado de esa acción (mismo tipo) a ±45 días, se da por cobrado
+            var _tE = Date.parse(e.fecha);
+            if (_opsD.some(function(o) { return o && !o.deleted && o.ticker === e.ticker && o.tipo === (e.scrip ? 'scrip' : 'dividendo') && Math.abs(Date.parse(o.fecha) - _tE) <= 45 * 86400000; })) return;
             var nom = (typeof FIN_NOMBRES !== 'undefined' && FIN_NOMBRES[e.ticker]) || e.ticker;
             var pe = (_D.porEmp || []).filter(function(x) { return x.ticker === e.ticker; })[0];
             var det = (!e.scrip && pe && pe.acciones > 0) ? fmtGlobal(Math.round(pe.acciones)) + ' acc. × ' + fmtGlobal((e.importe / pe.acciones).toFixed(2)) + ' € = ' : '';
@@ -27554,7 +27562,7 @@ function pend_calcular() {
             items.push({ icon: '💶',
               t: (hoyD ? 'Hoy se cobra el dividendo de ' : 'Dividendo de ') + nom + (e.scrip ? ' (scrip)' : '') + (hoyD ? '' : ' sin apuntar (era el ' + divcal_fechaCorta(e.fecha) + ')'),
               s: det + '~' + fmtGlobal((Math.round(e.importe * 100) / 100).toFixed(2)) + ' € brutos · ' + tipoTxt + ' · apúntalo cuando lo veas en el banco',
-              accion: 'dividendo', empresa: _empD, divId: e.id || '', divTicker: e.ticker, divFecha: e.fecha });
+              accion: 'dividendo', empresa: _empD, divId: e.id || '', divTicker: e.ticker, divFecha: e.fecha, divImporte: e.importe, divScrip: !!e.scrip, divAcc: e.acciones || 0 });
           });
         });
       } catch (eDivP) {}
@@ -28688,6 +28696,17 @@ function pend_gestionar(i) {
         var L = (window._divcalUlt && window._divcalUlt.ev) || [], k = -1;
         L.forEach(function(e, j) { if (k < 0 && ((it.divId && e.id === it.divId) || (e.ticker === it.divTicker && e.fecha === it.divFecha))) k = j; });
         if (k >= 0) divcal_editar(k);
+        else {
+          // De un mes anterior (ya no está en el Calendario): ventana con los datos puestos para apuntarlo
+          divcal_nuevo();
+          _divcalEd.id = it.divId || _divcalEd.id;
+          divcal_selTicker(it.divTicker); divcal_selTipo(!!it.divScrip);
+          document.getElementById('divcal-m-fecha').value = it.divFecha;
+          document.getElementById('divcal-m-importe').value = numMiles_fmtDinero(Math.round((it.divImporte || 0) * 100) / 100);
+          if (it.divScrip && it.divAcc) document.getElementById('divcal-m-acc').value = String(it.divAcc);
+          document.getElementById('divcal-m-acc-f').style.display = it.divScrip ? '' : 'none';
+          divcal_abrirModal(((FIN_NOMBRES[it.divTicker] || it.divTicker) + ' · sin apuntar'), 'Pon la fecha y el importe bruto que te llegó al banco y pulsa "Cobrado: pasarlo a Acciones".');
+        }
       } catch (e) {}
     }, 400);
   } else if (it.accion === 'facturacion_mes') {
