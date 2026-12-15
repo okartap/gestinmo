@@ -27535,6 +27535,29 @@ function pend_calcular() {
         });
         if (_malA.length) items.push({ icon: '⚠️', t: _malA.length === 1 ? 'Un contrato tiene un arrendador que no es el dueño del piso' : _malA.length + ' contratos tienen un arrendador que no es el dueño del piso', s: _malA.join(' · ') + ' · revisa el arrendador del contrato o el propietario del piso', accion: 'contratos_lista' });
       } catch (eAD) {}
+      // 15/12/2026 (Patry): dividendos (confirmados y previstos) del Calendario de dividendos: aviso el día
+      // de pago y, si pasa el día sin apuntarlo, sigue saliendo como "sin apuntar" hasta que se apunta.
+      try {
+        ['patrimer', 'patricio', 'industrias'].forEach(function(_empD) {
+          if (typeof divcal_datos !== 'function') return;
+          if (typeof usuarioPuedeEmpresa === 'function' && !usuarioPuedeEmpresa(_empD)) return;
+          var _D = null;
+          try { window._finEmpForzada = _empD; _D = divcal_datos(); } finally { window._finEmpForzada = null; }
+          if (!_D) return;
+          _D.ev.forEach(function(e) {
+            var hoyD = e.fecha === _D.hoyS && (e.estado === 'previsto' || e.estado === 'confirmado');
+            if (!hoyD && e.estado !== 'sinApuntar') return;
+            var nom = (typeof FIN_NOMBRES !== 'undefined' && FIN_NOMBRES[e.ticker]) || e.ticker;
+            var pe = (_D.porEmp || []).filter(function(x) { return x.ticker === e.ticker; })[0];
+            var det = (!e.scrip && pe && pe.acciones > 0) ? fmtGlobal(Math.round(pe.acciones)) + ' acc. × ' + fmtGlobal((e.importe / pe.acciones).toFixed(2)) + ' € = ' : '';
+            var tipoTxt = e.estado === 'confirmado' || (e.ajustado && !e.manual) ? 'confirmado' : (e.manual ? 'añadido a mano' : 'previsto');
+            items.push({ icon: '💶',
+              t: (hoyD ? 'Hoy se cobra el dividendo de ' : 'Dividendo de ') + nom + (e.scrip ? ' (scrip)' : '') + (hoyD ? '' : ' sin apuntar (era el ' + divcal_fechaCorta(e.fecha) + ')'),
+              s: det + '~' + fmtGlobal((Math.round(e.importe * 100) / 100).toFixed(2)) + ' € brutos · ' + tipoTxt + ' · apúntalo cuando lo veas en el banco',
+              accion: 'dividendo', empresa: _empD, divId: e.id || '', divTicker: e.ticker, divFecha: e.fecha });
+          });
+        });
+      } catch (eDivP) {}
       // 09/12/2026 (Patry): igual que los cobros de Patricio, aviso si falta la facturación del mes de Patrimer
       // (Facturación → Histórico). Solo si el histórico ya ha llegado de la nube, para no avisar en falso.
       try {
@@ -27575,7 +27598,7 @@ function pend_calcular() {
   var _nivel = function(it) {
     if (it.icon === '🚨' || it.accion === 'nube' || it.accion === 'copia_drive' || it.icon === '💾' || it.icon === '🔒') return 1;
     if (['contrato', 'ipc', 'subida', 'saveback', 'patrimonio_snapshot'].indexOf(it.accion) >= 0) return 2;
-    if (it.accion === 'renta_datos' || it.accion === 'intereses' || it.accion === 'facturacion_mes') return 3;
+    if (it.accion === 'renta_datos' || it.accion === 'intereses' || it.accion === 'facturacion_mes' || it.accion === 'dividendo') return 3;
     return 4;
   };
   items.forEach(function(it, k) { it._n = _nivel(it); it._k = k; });
@@ -28657,6 +28680,16 @@ function pend_gestionar(i) {
     fin_ppConfirmar(it.fondoId, it.anio, true); // 11/11/2026 (I2)
   } else if (it.accion === 'intereses') {
     if (typeof rint_abrir === 'function') rint_abrir(it.mes);
+  } else if (it.accion === 'dividendo') {
+    // 15/12/2026: abre el Calendario de dividendos con la ventana de ese cobro (desde ahí "Apuntar como cobrado")
+    divcal_abrir();
+    setTimeout(function() {
+      try {
+        var L = (window._divcalUlt && window._divcalUlt.ev) || [], k = -1;
+        L.forEach(function(e, j) { if (k < 0 && ((it.divId && e.id === it.divId) || (e.ticker === it.divTicker && e.fecha === it.divFecha))) k = j; });
+        if (k >= 0) divcal_editar(k);
+      } catch (e) {}
+    }, 400);
   } else if (it.accion === 'facturacion_mes') {
     // 09/12/2026: Patrimer → Facturación, con la ventana del mes en curso abierta
     showModule('cobros');
