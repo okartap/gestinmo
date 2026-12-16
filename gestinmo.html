@@ -23836,6 +23836,7 @@ function let_render() {
     return '<div ' + (adm ? 'onclick="let_tramite(' + i + ')" ' : '') + 'style="display:flex;gap:9px;align-items:flex-start;padding:7px 2px;border-top:' + (i ? '1px solid rgba(255,255,255,.06)' : 'none') + ';cursor:' + (adm ? 'pointer' : 'default') + ';"><span style="font-size:16px;line-height:1.1;color:' + (hechos[i] ? 'var(--accent-green)' : 'var(--text-secondary)') + ';">' + (hechos[i] ? '☑' : '☐') + '</span><div style="flex:1;"><div style="font-size:12.5px;color:var(--silver-bright);' + (hechos[i] ? 'text-decoration:line-through;opacity:.7;' : '') + '">' + (i + 1) + '. ' + p[0] + '</div><div style="font-size:10.5px;color:var(--text-secondary);">' + p[1] + '</div></div></div>';
   }).join('') + '<div style="font-size:10.5px;color:var(--text-secondary);text-align:center;margin-top:6px;">Subastas de 6 y 12 meses: mensuales. Ingresa el dinero antes de las 14 h del día hábil anterior a la subasta.</div>');
   h += '<div style="font-size:10.5px;color:var(--text-secondary);text-align:center;margin:4px 0 2px;">Tipos de subasta (' + cfg.tFecha.split('-').reverse().join('/') + '): 3 m ' + let_pct(cfg.t3) + ' · 6 m ' + let_pct(cfg.t6) + ' · 9 m ' + let_pct(cfg.t9) + ' · 12 m ' + let_pct(cfg.t12) + '</div>';
+  h += '<div onclick="let_informe()" style="text-align:center;border:1px solid #d4af37;color:#d4af37;border-radius:12px;padding:9px;font-weight:700;font-size:13px;margin:4px 0 6px;cursor:pointer;">📄 Informe para el asesor (trimestral o anual)</div>';
   if (adm) h += '<div onclick="let_ajustes()" style="text-align:center;font-size:12px;color:#5b8dee;cursor:pointer;padding:6px;">⚙️ Ajustes (tipos, colchón, comisión, Indexa)</div>';
   h += '<div style="font-size:10px;color:var(--text-secondary);text-align:center;opacity:.8;">Las Letras en cuenta directa del Banco de España no llevan retención. Neto = bruto − comisión − retención.</div>';
   cont.innerHTML = h;
@@ -23988,6 +23989,153 @@ function let_ajustesGuardar() {
   c.updatedAt = new Date().toISOString(); let_saveAll(all); prs_cerrarCapa(); let_refrescar();
 }
 // Pendientes: letras que vencen en 30 días o menos (o ya vencidas sin registrar).
+// ── 16/12/2026 (Patry): informe de Letras para el asesor (trimestral o anual), en PDF y Excel.
+// Todas las operaciones del periodo: suscripciones (por fecha de emisión), vencimientos
+// (reinvertidas o cobradas, por fecha de vencimiento), rendimiento devengado en el periodo
+// (reparto lineal por días entre emisión y vencimiento) y cartera viva al cierre.
+var _letInf = { anio: 0, per: 'A' };
+var LET_PER = [['1T', '1.er trim.'], ['2T', '2.º trim.'], ['3T', '3.er trim.'], ['4T', '4.º trim.'], ['A', 'Año']];
+function let_diaSig(iso) { var p = String(iso).split('-'), d = new Date(+p[0], +p[1] - 1, +p[2] + 1, 12); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function let_infRango(anio, per) {
+  if (per === 'A') return { d: anio + '-01-01', h: anio + '-12-31', txt: 'Año ' + anio };
+  var q = +per.charAt(0), m1 = (q - 1) * 3 + 1, m3 = m1 + 2, fin = new Date(anio, m3, 0).getDate();
+  return { d: anio + '-' + String(m1).padStart(2, '0') + '-01', h: anio + '-' + String(m3).padStart(2, '0') + '-' + fin, txt: per.charAt(0) + 'º trimestre ' + anio };
+}
+function let_infDatos(anio, per) {
+  var R = let_infRango(anio, per), cfg = let_cfg(), L = let_letras(), porId = {};
+  L.forEach(function(l) { porId[l.id] = l; });
+  var dias = function(a, b) { return prs_dias(a, b); }, max = function(a, b) { return a > b ? a : b; }, min = function(a, b) { return a < b ? a : b; };
+  var sus = [], ven = [], dev = [], viva = [], hoy = _fechaHoyLocal();
+  L.forEach(function(l) {
+    var c = let_calc(l, cfg), em = l.emision || (c.venc ? let_sumaMeses(c.venc, -(+l.plazo || 0)) : ''), est = let_estado(l);
+    var base = { id: l.id, plazo: l.plazo, tipo: parseFloat(l.tipo) || 0, subasta: l.subasta || '', emision: em, venc: c.venc, efectivo: c.efectivo, nominal: c.nominal, bruto: c.bruto, estimado: c.estimado };
+    var origen = l.origen && porId[l.origen] ? porId[l.origen] : null;
+    if (em && em >= R.d && em <= R.h) sus.push(Object.assign({}, base, { origen: origen ? 'Reinversión de la letra que vence el ' + rinf_fecha(let_venc(origen)) : 'Compra nueva' }));
+    if (c.venc && c.venc >= R.d && c.venc <= R.h) {
+      var cobrada = est === 'cobrada' || (est === 'viva' && l.alVencer === 'cobrar');
+      var com = cobrada ? let_comision(c.nominal, cfg) : 0, ret = c.retencion;
+      var hija = l.reinvertidaEn && porId[l.reinvertidaEn] ? porId[l.reinvertidaEn] : null;
+      ven.push(Object.assign({}, base, { comision: com, retencion: ret, neto: let_n(c.bruto - com - ret), entra: cobrada ? let_n(c.nominal - com - ret) : 0,
+        destino: est === 'reinvertida' ? 'Reinvertida' + (hija ? ' en letra a ' + hija.plazo + ' meses (' + fin_fmt(hija.efectivo) + ')' : '') : est === 'cobrada' ? 'Cobrada' + (l.fechaCobro ? ' el ' + rinf_fecha(l.fechaCobro) : '') : (c.venc <= hoy ? 'Vencida, sin registrar' : (l.alVencer === 'cobrar' ? 'Prevista: cobrar' : l.alVencer === 'reinvertir' ? 'Prevista: reinvertir' : 'Sin decidir')) }));
+    }
+    if (em && c.venc) {
+      var tot = dias(em, c.venc);
+      var a = max(em, R.d), b = min(c.venc, let_diaSig(R.h));
+      var dp = tot > 0 && b > a ? dias(a, b) : 0;
+      if (dp > 0) dev.push(Object.assign({}, base, { diasPer: dp, diasTot: tot, devengado: let_n(c.bruto * dp / tot) }));
+      if (em <= R.h && c.venc > R.h) { var dAc = dias(em, let_diaSig(R.h)); viva.push(Object.assign({}, base, { acumulado: let_n(c.bruto * Math.min(dAc, tot) / tot) })); }
+    }
+  });
+  var ord = function(k) { return function(x, y) { return String(x[k]).localeCompare(String(y[k])); }; };
+  sus.sort(ord('emision')); ven.sort(ord('venc')); dev.sort(ord('emision')); viva.sort(ord('venc'));
+  var S = function(arr, k) { return let_n(arr.reduce(function(s, x) { return s + (x[k] || 0); }, 0)); };
+  return { R: R, anio: anio, per: per, sus: sus, ven: ven, dev: dev, viva: viva, cfg: cfg,
+    tot: { susEf: S(sus, 'efectivo'), susNom: S(sus, 'nominal'), venNom: S(ven, 'nominal'), venEf: S(ven, 'efectivo'), venBruto: S(ven, 'bruto'), venCom: S(ven, 'comision'), venRet: S(ven, 'retencion'), venNeto: S(ven, 'neto'), venEntra: S(ven, 'entra'), dev: S(dev, 'devengado'), vivaEf: S(viva, 'efectivo'), vivaNom: S(viva, 'nominal'), vivaAc: S(viva, 'acumulado') },
+    hayEstimados: sus.concat(ven, dev, viva).some(function(x) { return x.estimado; }) };
+}
+function let_informe() {
+  var y = new Date().getFullYear(), m = new Date().getMonth() + 1;
+  _letInf.anio = _letInf.anio || y; _letInf.per = _letInf.per || 'A';
+  var anios = []; for (var a = y; a >= 2026; a--) anios.push(a);
+  prs_capa('<div style="text-align:center;font-family:\'Rajdhani\',sans-serif;font-size:16px;font-weight:700;letter-spacing:1px;color:var(--silver-bright);">📄 INFORME DE LETRAS PARA EL ASESOR</div>'
+    + '<div style="font-size:11.5px;color:var(--text-secondary);text-align:center;margin-top:4px;">Todas las operaciones del periodo: compras, reinversiones, cobros, rendimiento devengado y cartera viva al cierre</div>'
+    + let_lbl('AÑO') + '<select id="let-inf-anio" class="sel-centrado" onchange="_letInf.anio=+this.value;let_infPreview()" style="' + PRS_INP + '">' + anios.map(function(a) { return '<option value="' + a + '"' + (a === _letInf.anio ? ' selected' : '') + '>' + a + '</option>'; }).join('') + '</select>'
+    + let_lbl('PERIODO') + '<div style="display:flex;gap:5px;">' + LET_PER.map(function(p) { return '<span id="let-inf-p-' + p[0] + '" onclick="_letInf.per=\'' + p[0] + '\';let_infPreview()" style="flex:1;text-align:center;font-size:12px;padding:8px 2px;border-radius:10px;cursor:pointer;border:1px solid var(--border);">' + p[1] + '</span>'; }).join('') + '</div>'
+    + '<div id="let-inf-prev" style="background:var(--navy-mid);border-radius:10px;padding:10px;font-size:12.5px;margin-top:12px;color:var(--silver-bright);text-align:center;"></div>'
+    + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px;"><button onclick="let_infPDF()" style="background:linear-gradient(135deg,#1a4a8a,#2d6fd4);border:none;border-radius:12px;color:#fff;font-size:14px;font-weight:700;padding:12px;cursor:pointer;">📄 PDF</button><button onclick="let_infExcel()" style="background:#1d6b45;border:none;border-radius:12px;color:#fff;font-size:14px;font-weight:700;padding:12px;cursor:pointer;">📊 Excel</button></div>'
+    + '<button onclick="prs_cerrarCapa()" style="width:100%;background:var(--navy-mid);border:1px solid var(--border);border-radius:12px;color:var(--silver-dim);font-size:14px;font-weight:700;padding:11px;cursor:pointer;margin-top:8px;">CANCELAR</button>');
+  let_infPreview();
+}
+function let_infPreview() {
+  LET_PER.forEach(function(p) { var e = document.getElementById('let-inf-p-' + p[0]); if (!e) return; var on = p[0] === _letInf.per; e.style.borderColor = on ? '#d4af37' : 'var(--border)'; e.style.color = on ? '#d4af37' : 'var(--silver-bright)'; });
+  var D = let_infDatos(_letInf.anio, _letInf.per), el = document.getElementById('let-inf-prev'); if (!el) return;
+  var f = function(a, b) { return '<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;"><span style="color:var(--text-secondary);">' + a + '</span><b style="white-space:nowrap;">' + b + '</b></div>'; };
+  el.innerHTML = '<div style="font-weight:700;margin-bottom:5px;">' + D.R.txt + '</div>'
+    + f('Compras y reinversiones (' + D.sus.length + ')', fin_fmt(D.tot.susEf)) + f('Vencimientos (' + D.ven.length + ')', fin_fmt(D.tot.venNom))
+    + f('Rendimiento bruto al vencer', fin_fmt(D.tot.venBruto)) + f('Comisiones', fin_fmt(D.tot.venCom)) + (D.tot.venRet ? f('Retenciones', fin_fmt(D.tot.venRet)) : '') + f('Rendimiento neto', fin_fmt(D.tot.venNeto))
+    + f('Devengado en el periodo', fin_fmt(D.tot.dev)) + f('Cartera viva al cierre (' + D.viva.length + ')', fin_fmt(D.tot.vivaEf))
+    + (D.hayEstimados ? '<div style="font-size:10.5px;color:#e0a23a;margin-top:5px;">Hay letras sin nominal del resguardo: sus importes son estimados</div>' : '');
+}
+function let_infNombre(D, ext) { return 'Letras_Patrimer_' + (D.per === 'A' ? D.anio : D.anio + '_' + D.per) + '.' + ext; }
+function let_infPDF() {
+  if (!window.jspdf || !window.jspdf.jsPDF) { avisar('No se ha podido cargar el generador de PDF. Comprueba la conexión y vuelve a intentarlo.'); return; }
+  var D = let_infDatos(_letInf.anio, _letInf.per), doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' });
+  var W = 297, M = 12, y = 16, H = 198;
+  var _lim = function(t) { return String(t).replace(/−/g, '-').replace(/×/g, 'x').replace(/÷/g, '/'); }; // jsPDF (helvetica) no pinta bien esos signos
+  var txt = function(s, x, yy, o) { doc.text(Array.isArray(s) ? s.map(_lim) : _lim(s), x, yy, o || {}); };
+  var hueco = function(h) { if (y + h > H) { doc.addPage(); y = 16; } };
+  var titulo = function(s) { hueco(16); y += 3; doc.setFillColor(28, 40, 72); doc.rect(M, y - 5, W - 2 * M, 7.5, 'F'); doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(255, 255, 255); txt(s, M + 2.5, y); y += 7; doc.setTextColor(30, 30, 30); };
+  var nota = function(s) { doc.setFont('helvetica', 'italic'); doc.setFontSize(7.8); doc.setTextColor(95, 95, 95); var ls = doc.splitTextToSize(_lim(s), W - 2 * M); hueco(ls.length * 3.5 + 1); txt(ls, M, y); y += ls.length * 3.5 + 1.5; doc.setTextColor(30, 30, 30); };
+  var vacio = function(s) { doc.setFont('helvetica', 'italic'); doc.setFontSize(8.5); doc.setTextColor(110, 110, 110); hueco(6); txt(s, M + 1, y); y += 6; doc.setTextColor(30, 30, 30); };
+  var tabla = function(cols, filas, total) {
+    var anchoT = cols.reduce(function(s, c) { return s + c.w; }, 0), k = (W - 2 * M) / anchoT; cols.forEach(function(c) { c.w = c.w * k; });
+    var cab = function() { hueco(12); doc.setFont('helvetica', 'bold'); doc.setFontSize(7.6); doc.setTextColor(70, 70, 70); var x = M; cols.forEach(function(c) { var ls = doc.splitTextToSize(c.t, c.w - 2); txt(ls, c.a === 'r' ? x + c.w - 1 : x + 1, y, c.a === 'r' ? { align: 'right' } : {}); x += c.w; }); var hc = Math.max.apply(null, cols.map(function(c) { return doc.splitTextToSize(c.t, c.w - 2).length; })); y += (hc - 1) * 3.2 + 1.5; doc.setDrawColor(150, 150, 150); doc.line(M, y, W - M, y); y += 4; };
+    cab(); doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
+    filas.forEach(function(f, i) {
+      var cel = cols.map(function(c) { var v = c.fmt ? c.fmt(f[c.k], f) : (f[c.k] == null ? '' : f[c.k]); return doc.splitTextToSize(String(v), c.w - 2); });
+      var h = Math.max.apply(null, cel.map(function(l) { return l.length; })) * 3.5 + 1.2;
+      if (y + h > H) { doc.addPage(); y = 16; cab(); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); }
+      if (i % 2) { doc.setFillColor(243, 245, 249); doc.rect(M, y - 3.2, W - 2 * M, h, 'F'); }
+      var x = M; cols.forEach(function(c, ci) { txt(cel[ci], c.a === 'r' ? x + c.w - 1 : x + 1, y, c.a === 'r' ? { align: 'right' } : {}); x += c.w; }); y += h;
+    });
+    if (total) { hueco(7); doc.setDrawColor(150, 150, 150); doc.line(M, y - 2.6, W - M, y - 2.6); doc.setFont('helvetica', 'bold'); var x2 = M; cols.forEach(function(c) { var v = total[c.k]; if (v != null) txt(String(v), c.a === 'r' ? x2 + c.w - 1 : x2 + 1, y + 1, c.a === 'r' ? { align: 'right' } : {}); x2 += c.w; }); y += 6; doc.setFont('helvetica', 'normal'); }
+    y += 2;
+  };
+  var E = function(v) { return rinf_eur(v); }, F = function(v) { return rinf_fecha(v); }, P = function(v) { return String(v).replace('.', ',') + ' %'; };
+  var est = function(v, f) { return E(v) + (f.estimado ? ' *' : ''); };
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.setTextColor(28, 40, 72); txt('Letras del Tesoro · ' + D.R.txt, M, y); y += 7;
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(60, 60, 60); txt('Patrimer Levante, S.L.', M, y); y += 5;
+  doc.setFontSize(8.5); txt('Periodo del ' + F(D.R.d) + ' al ' + F(D.R.h) + '. Generado el ' + F(_fechaHoyLocal()) + ' desde GestInmo. Importes en euros. Cuenta directa en el Banco de España.', M, y); y += 4;
+  titulo('RESUMEN DEL PERIODO');
+  tabla([{ t: 'Concepto', w: 120, k: 'c' }, { t: 'Importe', w: 40, a: 'r', k: 'v' }], [
+    { c: 'Compras y reinversiones (efectivo pagado, ' + D.sus.length + ')', v: E(D.tot.susEf) },
+    { c: 'Vencimientos: nominal amortizado (' + D.ven.length + ')', v: E(D.tot.venNom) },
+    { c: 'Rendimiento bruto de las letras vencidas (nominal − efectivo)', v: E(D.tot.venBruto) },
+    { c: 'Comisiones del Banco de España (solo al cobrar)', v: E(D.tot.venCom) },
+    { c: 'Retenciones', v: E(D.tot.venRet) },
+    { c: 'Rendimiento neto de las letras vencidas', v: E(D.tot.venNeto) },
+    { c: 'Ingresado en cuenta por cobros', v: E(D.tot.venEntra) },
+    { c: 'Rendimiento devengado en el periodo (reparto lineal por días)', v: E(D.tot.dev) },
+    { c: 'Cartera viva al ' + F(D.R.h) + ': efectivo pagado (' + D.viva.length + ')', v: E(D.tot.vivaEf) },
+    { c: 'Cartera viva: rendimiento devengado y no vencido a esa fecha', v: E(D.tot.vivaAc) }
+  ]);
+  titulo('1. COMPRAS Y REINVERSIONES (por fecha de emisión)');
+  if (D.sus.length) tabla([{ t: 'Subasta', w: 20, k: 'subasta', fmt: F }, { t: 'Emisión', w: 20, k: 'emision', fmt: F }, { t: 'Vencimiento', w: 22, k: 'venc', fmt: F }, { t: 'Plazo', w: 16, k: 'plazo', fmt: function(v) { return v + ' meses'; } }, { t: 'Tipo subasta', w: 18, a: 'r', k: 'tipo', fmt: P }, { t: 'Efectivo pagado', w: 26, a: 'r', k: 'efectivo', fmt: E }, { t: 'Nominal', w: 26, a: 'r', k: 'nominal', fmt: est }, { t: 'Origen del dinero', w: 70, k: 'origen' }], D.sus, { efectivo: E(D.tot.susEf), nominal: E(D.tot.susNom) });
+  else vacio('Sin compras ni reinversiones en el periodo.');
+  titulo('2. VENCIMIENTOS (por fecha de vencimiento)');
+  if (D.ven.length) tabla([{ t: 'Vencimiento', w: 20, k: 'venc', fmt: F }, { t: 'Emisión', w: 19, k: 'emision', fmt: F }, { t: 'Plazo', w: 14, k: 'plazo', fmt: function(v) { return v + ' m'; } }, { t: 'Efectivo pagado', w: 23, a: 'r', k: 'efectivo', fmt: E }, { t: 'Nominal', w: 23, a: 'r', k: 'nominal', fmt: est }, { t: 'Rend. bruto', w: 20, a: 'r', k: 'bruto', fmt: est }, { t: 'Comisión', w: 16, a: 'r', k: 'comision', fmt: E }, { t: 'Retención', w: 16, a: 'r', k: 'retencion', fmt: E }, { t: 'Rend. neto', w: 20, a: 'r', k: 'neto', fmt: E }, { t: 'Destino', w: 60, k: 'destino' }], D.ven,
+    { efectivo: E(D.tot.venEf), nominal: E(D.tot.venNom), bruto: E(D.tot.venBruto), comision: E(D.tot.venCom), retencion: E(D.tot.venRet), neto: E(D.tot.venNeto) });
+  else vacio('Sin vencimientos en el periodo.');
+  titulo('3. RENDIMIENTO DEVENGADO EN EL PERIODO');
+  if (D.dev.length) tabla([{ t: 'Emisión', w: 22, k: 'emision', fmt: F }, { t: 'Vencimiento', w: 22, k: 'venc', fmt: F }, { t: 'Plazo', w: 16, k: 'plazo', fmt: function(v) { return v + ' meses'; } }, { t: 'Efectivo pagado', w: 26, a: 'r', k: 'efectivo', fmt: E }, { t: 'Rend. bruto total', w: 26, a: 'r', k: 'bruto', fmt: est }, { t: 'Días en el periodo', w: 20, a: 'r', k: 'diasPer' }, { t: 'Días totales', w: 18, a: 'r', k: 'diasTot' }, { t: 'Devengado en el periodo', w: 30, a: 'r', k: 'devengado', fmt: E }], D.dev, { devengado: E(D.tot.dev) });
+  else vacio('Sin letras vivas durante el periodo.');
+  nota('Reparto lineal: rendimiento bruto × días de la letra dentro del periodo ÷ días entre emisión y vencimiento. Sirve de referencia para el criterio de devengo; el rendimiento definitivo es el de cada vencimiento (nominal − efectivo).');
+  titulo('4. CARTERA VIVA AL ' + F(D.R.h));
+  if (D.viva.length) tabla([{ t: 'Emisión', w: 22, k: 'emision', fmt: F }, { t: 'Vencimiento', w: 22, k: 'venc', fmt: F }, { t: 'Plazo', w: 16, k: 'plazo', fmt: function(v) { return v + ' meses'; } }, { t: 'Tipo subasta', w: 18, a: 'r', k: 'tipo', fmt: P }, { t: 'Efectivo pagado', w: 26, a: 'r', k: 'efectivo', fmt: E }, { t: 'Nominal a cobrar', w: 26, a: 'r', k: 'nominal', fmt: est }, { t: 'Devengado acumulado', w: 28, a: 'r', k: 'acumulado', fmt: E }], D.viva, { efectivo: E(D.tot.vivaEf), nominal: E(D.tot.vivaNom), acumulado: E(D.tot.vivaAc) });
+  else vacio('Sin letras vivas al cierre del periodo.');
+  if (D.hayEstimados) nota('* Importe estimado (efectivo × tipo × meses / 12): falta el nominal del resguardo del Banco de España.');
+  nota('Las Letras del Tesoro en cuenta directa del Banco de España no llevan retención. La comisión del Banco de España (' + String(D.cfg.comPm).replace('.', ',') + ' ‰, mín. ' + E(D.cfg.comMin) + ', máx. ' + E(D.cfg.comMax) + ') solo se cobra al transferir el importe a la cuenta; la reinversión no la genera. Los resguardos del Banco de España son el justificante de cada operación.');
+  var blob = doc.output('blob'); rinf_entregar(blob, let_infNombre(D, 'pdf'), 'application/pdf');
+}
+function let_infExcel() {
+  rinf_cargarXLSX(function() {
+    var D = let_infDatos(_letInf.anio, _letInf.per), X = window.XLSX, wb = X.utils.book_new();
+    var hoja = function(nombre, filas, anchos) { var ws = X.utils.aoa_to_sheet(filas); ws['!cols'] = anchos.map(function(w) { return { wch: w }; }); Object.keys(ws).forEach(function(k) { if (k[0] !== '!' && ws[k] && ws[k].t === 'n' && !Number.isInteger(ws[k].v)) ws[k].z = '#,##0.00'; else if (k[0] !== '!' && ws[k] && ws[k].t === 'n' && Math.abs(ws[k].v) >= 1000) ws[k].z = '#,##0'; }); X.utils.book_append_sheet(wb, ws, nombre); };
+    var F = function(v) { return rinf_fecha(v); }, n = function(v) { return let_n(v); };
+    hoja('Resumen', [['Letras del Tesoro · Patrimer Levante, S.L.', ''], ['Periodo', F(D.R.d) + ' a ' + F(D.R.h)], ['', ''], ['Concepto', 'Importe (€)'],
+      ['Compras y reinversiones (efectivo pagado)', n(D.tot.susEf)], ['Vencimientos: nominal amortizado', n(D.tot.venNom)], ['Rendimiento bruto de las letras vencidas', n(D.tot.venBruto)],
+      ['Comisiones del Banco de España', n(D.tot.venCom)], ['Retenciones', n(D.tot.venRet)], ['Rendimiento neto de las letras vencidas', n(D.tot.venNeto)], ['Ingresado en cuenta por cobros', n(D.tot.venEntra)],
+      ['Rendimiento devengado en el periodo', n(D.tot.dev)], ['Cartera viva al cierre: efectivo pagado', n(D.tot.vivaEf)], ['Cartera viva: devengado y no vencido', n(D.tot.vivaAc)],
+      ['', ''], ['Notas', D.hayEstimados ? 'Hay importes estimados (falta el nominal del resguardo)' : 'Sin importes estimados']], [52, 22]);
+    hoja('Compras', [['Subasta', 'Emisión', 'Vencimiento', 'Plazo (meses)', 'Tipo subasta (%)', 'Efectivo pagado', 'Nominal', 'Estimado', 'Origen del dinero']].concat(D.sus.map(function(x) { return [F(x.subasta), F(x.emision), F(x.venc), +x.plazo, x.tipo, n(x.efectivo), n(x.nominal), x.estimado ? 'Sí' : '', x.origen]; })).concat([['TOTAL', '', '', '', '', n(D.tot.susEf), n(D.tot.susNom), '', '']]), [11, 11, 12, 12, 15, 15, 15, 9, 44]);
+    hoja('Vencimientos', [['Vencimiento', 'Emisión', 'Plazo (meses)', 'Efectivo pagado', 'Nominal', 'Rend. bruto', 'Comisión', 'Retención', 'Rend. neto', 'Ingresado en cuenta', 'Estimado', 'Destino']].concat(D.ven.map(function(x) { return [F(x.venc), F(x.emision), +x.plazo, n(x.efectivo), n(x.nominal), n(x.bruto), n(x.comision), n(x.retencion), n(x.neto), n(x.entra), x.estimado ? 'Sí' : '', x.destino]; }))
+      .concat([['TOTAL', '', '', n(D.tot.venEf), n(D.tot.venNom), n(D.tot.venBruto), n(D.tot.venCom), n(D.tot.venRet), n(D.tot.venNeto), n(D.tot.venEntra), '', '']]), [12, 11, 12, 15, 15, 13, 11, 11, 13, 17, 9, 44]);
+    hoja('Devengo', [['Emisión', 'Vencimiento', 'Plazo (meses)', 'Efectivo pagado', 'Rend. bruto total', 'Días en el periodo', 'Días totales', 'Devengado en el periodo']].concat(D.dev.map(function(x) { return [F(x.emision), F(x.venc), +x.plazo, n(x.efectivo), n(x.bruto), x.diasPer, x.diasTot, n(x.devengado)]; })).concat([['TOTAL', '', '', '', '', '', '', n(D.tot.dev)]]), [11, 12, 12, 15, 16, 16, 12, 22]);
+    hoja('Cartera viva', [['Emisión', 'Vencimiento', 'Plazo (meses)', 'Tipo subasta (%)', 'Efectivo pagado', 'Nominal a cobrar', 'Devengado acumulado']].concat(D.viva.map(function(x) { return [F(x.emision), F(x.venc), +x.plazo, x.tipo, n(x.efectivo), n(x.nominal), n(x.acumulado)]; })).concat([['TOTAL', '', '', '', n(D.tot.vivaEf), n(D.tot.vivaNom), n(D.tot.vivaAc)]]), [11, 12, 12, 15, 15, 16, 20]);
+    var out = X.write(wb, { bookType: 'xlsx', type: 'array' });
+    rinf_entregar(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), let_infNombre(D, 'xlsx'), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  });
+}
 function let_avisosPend() {
   var out = [], cfg = let_cfg();
   let_letras().forEach(function(l) {
