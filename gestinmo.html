@@ -2114,6 +2114,7 @@ const DATA_KEYS = [
   'inmuebles:seguros_mediador', // 03/12/2026: mediadora de seguros común (nombre y WhatsApp)
   'patricio:emergencia', // 12/11/2026: "Si me pasa algo"
   'fin:prestamos:patricio', 'fin:prestamos:patrimer', // 13/11/2026: préstamos que he dado
+  'fin:letras:patrimer', // 16/12/2026: Letras del Tesoro (solo Patrimer)
   'fin:hipotecas:patricio', 'fin:hipotecas:patrimer', 'fin:hist_etapas:patricio', 'fin:hist_etapas:patrimer', // 02/12/2026: hipotecas y etapas del Histórico
   'app:fix_ctr_viv01_dup_v1', // 11/11/2026: contrato duplicado en VIV01 borrado
   // PUNTO 97 (05/09/2026): alquileres mensuales (alquiler+comunidad por
@@ -2960,7 +2961,7 @@ function _esListaPorIdClave(key) {
   // desde el primer día (nunca ha vivido sin este blindaje) — cada
   // documento ya nace con un id propio (ver inmdoc_guardar), igual que
   // Clientes/Documentos.
-  return key === 'fin:prestamos:patricio' || key === 'fin:prestamos:patrimer' || key === 'fin:hipotecas:patricio' || key === 'fin:hipotecas:patrimer' || key === 'fin:hist_etapas:patricio' || key === 'fin:hist_etapas:patrimer' || key === 'clientes:lista' || key === 'documentos:lista' || key === 'fin:patrimonio_financiero:patricio' || key === 'kurra:movimientos' || key === 'ingresos:otros:patricio' || key === 'inmuebles:documentos' || key === 'inmuebles:administradores' || key === 'trading:capital_inicial' || key === 'renta:dividendos_manuales' || key === 'renta:certificados' || key === 'fin:divcal_ajustes' || key === 'renta:intereses_cuenta' || key === 'fin:caja_movs' || key === 'fin:tesoreria_manual' || key === 'inmuebles:incidencias' || key === 'contratos:actas';
+  return key === 'fin:prestamos:patricio' || key === 'fin:prestamos:patrimer' || key === 'fin:letras:patrimer' || key === 'fin:hipotecas:patricio' || key === 'fin:hipotecas:patrimer' || key === 'fin:hist_etapas:patricio' || key === 'fin:hist_etapas:patrimer' || key === 'clientes:lista' || key === 'documentos:lista' || key === 'fin:patrimonio_financiero:patricio' || key === 'kurra:movimientos' || key === 'ingresos:otros:patricio' || key === 'inmuebles:documentos' || key === 'inmuebles:administradores' || key === 'trading:capital_inicial' || key === 'renta:dividendos_manuales' || key === 'renta:certificados' || key === 'fin:divcal_ajustes' || key === 'renta:intereses_cuenta' || key === 'fin:caja_movs' || key === 'fin:tesoreria_manual' || key === 'inmuebles:incidencias' || key === 'contratos:actas';
 }
 
 // PUNTO 160 (10/09/2026): los 3 Históricos de Facturación nunca tienen dos
@@ -6800,6 +6801,15 @@ no interferir con él. Ver det_padronAbrirBaja()/det_padronConfirmarBaja(). -->
     </div>
     </div>
   </div>
+  <!-- 16/12/2026 (Patry): Letras del Tesoro (solo Patrimer). Ver let_render(). -->
+  <div class="fin-section" id="fin-letras-section" style="display:none;">
+    <div class="fin-section-header">
+      <button class="fin-collapse-btn" style="margin-right:auto;" id="fin-letras-chev" onclick="fin_toggleSeccion('letras')">&#9660;</button>
+      <div class="fin-section-title">🏛️ Letras del Tesoro</div>
+      <button class="fin-add-btn" onclick="let_nueva()">&#xFF0B;</button>
+    </div>
+    <div id="fin-letras-body"><div id="fin-letras-cont"></div></div>
+  </div>
   <!-- 13/11/2026 (Patry): préstamos que he dado -->
   <div class="fin-section" id="fin-prestamos-section" style="display:none;">
     <div class="fin-section-header">
@@ -8310,6 +8320,7 @@ const BACKUP_KEYS = [
   'inmuebles:seguros_mediador', // 03/12/2026: mediadora de seguros común (nombre y WhatsApp)
   'patricio:emergencia', // 12/11/2026: "Si me pasa algo"
   'fin:prestamos:patricio', 'fin:prestamos:patrimer', // 13/11/2026: préstamos que he dado
+  'fin:letras:patrimer', // 16/12/2026: Letras del Tesoro (solo Patrimer)
   'fin:hipotecas:patricio', 'fin:hipotecas:patrimer', 'fin:hist_etapas:patricio', 'fin:hist_etapas:patrimer', // 02/12/2026: hipotecas y etapas del Histórico
   'app:fix_ctr_viv01_dup_v1', // 11/11/2026: contrato duplicado en VIV01 borrado
   // PUNTO 97 (05/09/2026): alquileres mensuales y seguro/IBI por inmueble.
@@ -20592,7 +20603,7 @@ function fin_renderUltimaActualizacion() {
 // pediste. El estado (plegada/desplegada) se guarda en el dispositivo
 // (no se sincroniza entre Patricio/Mercedes ni entre dispositivos) para
 // que la próxima vez que abras Finanzas se quede como lo dejaste.
-var FIN_SECCIONES_COLAPSABLES = ['cuentas', 'acciones', 'fondos', 'urbanitae', 'prestamos', 'hipotecas', 'pathist', 'tesoreria', 'finper', 'trading'];
+var FIN_SECCIONES_COLAPSABLES = ['cuentas', 'acciones', 'fondos', 'urbanitae', 'letras', 'prestamos', 'hipotecas', 'pathist', 'tesoreria', 'finper', 'trading'];
 // 11/11/2026 (Patry): al abrir la app, TODAS las secciones empiezan
 // cerradas. Mientras la app siga abierta se respeta lo que abras o cierres
 // (aunque cambies de pantalla); al cerrarla del todo, vuelven a cerradas.
@@ -20636,6 +20647,7 @@ function fin_render() {
   fin_renderFondos();
   fin_renderAcciones();
   fin_renderUrbanitae();
+  try { let_render(); } catch (eLet) { console.warn('Letras:', eLet.message); } // 16/12/2026
   try { prs_render(); } catch (ePrs) { console.warn('Préstamos:', ePrs.message); } // 13/11/2026
   try { hip_render(); } catch (eHip) { console.warn('Hipotecas:', eHip.message); } // 02/12/2026
   fin_patHist_render();
@@ -22377,6 +22389,8 @@ function tes_calcular(emp) {
         addFecha(e.fecha, 'Dividendo ' + ((typeof FIN_NOMBRES !== 'undefined' && FIN_NOMBRES[e.ticker]) || e.ticker), e.importe, e.estado === 'confirmado' ? 'confirmado' : 'previsto');
     });
   } catch (e) {} finally { window._finEmpForzada = null; }
+  // 16/12/2026: Letras del Tesoro que se van a cobrar (lo que entra = nominal − comisión − retención)
+  try { let_entradasTesoreria(emp).forEach(function(x) { addFecha(x.fecha, x.t, x.imp, x.nota); }); } catch (eLet) {}
   // Urbanitae: devolución del capital + intereses estimados al vencimiento
   try {
     (JSON.parse(localStorage.getItem('fin:urbanitae:' + emp) || '[]') || []).forEach(function(u) {
@@ -23438,10 +23452,11 @@ function fin_borrarUrbanitae(idx) {
 }
 
 // --- PATRIMONIO ---
-var FIN_REP_COL = { Financiero: '#5b8dee', Inmuebles: '#199e70', Cuentas: '#3987e5', Fondos: '#d95926', Acciones: '#c98500', Urbanitae: '#d55181', 'Préstamos': '#4fb3a9' };
-function fin_repartoHtml(cuentas, fondos, acciones, urbanitae, inmuebles, prestamos) {
+var FIN_REP_COL = { Financiero: '#5b8dee', Inmuebles: '#199e70', Cuentas: '#3987e5', Fondos: '#d95926', Acciones: '#c98500', Urbanitae: '#d55181', 'Préstamos': '#4fb3a9', Letras: '#b8a04a' };
+function fin_repartoHtml(cuentas, fondos, acciones, urbanitae, inmuebles, prestamos, letras) {
   prestamos = prestamos || 0; // 13/11/2026
-  var fin = cuentas + fondos + acciones + urbanitae + prestamos, tot = fin + inmuebles;
+  letras = letras || 0; // 16/12/2026
+  var fin = cuentas + fondos + acciones + urbanitae + prestamos + letras, tot = fin + inmuebles;
   var pc = function(a, t) { return t > 0 ? (a / t * 100).toFixed(2).replace('.', ',') + ' %' : '—'; };
   var barra = function(partes, alto) {
     var vis = partes.filter(function(p) { return p[1] > 0; });
@@ -23456,7 +23471,7 @@ function fin_repartoHtml(cuentas, fondos, acciones, urbanitae, inmuebles, presta
       + '<div style="display:flex;justify-content:space-between;gap:10px;">' + lado('Financiero', fin, tot, false) + lado('Inmuebles', inmuebles, tot, true) + '</div>'
       + '<div style="font-size:10.5px;color:var(--text-secondary);text-align:center;margin-top:12px;">Dentro del financiero</div>';
   }
-  var items = [['Cuentas', cuentas], ['Fondos', fondos], ['Acciones', acciones], ['Urbanitae', urbanitae], ['Préstamos', prestamos]].filter(function(x) { return x[1] > 0; });
+  var items = [['Cuentas', cuentas], ['Fondos', fondos], ['Acciones', acciones], ['Urbanitae', urbanitae], ['Préstamos', prestamos], ['Letras', letras]].filter(function(x) { return x[1] > 0; });
   items.sort(function(a, b) { return b[1] - a[1]; }); // de mayor a menor
   h += barra(items, 12);
   h += items.map(function(x) {
@@ -23661,6 +23676,339 @@ function prs_avisosPend() {
     try { prs_load().forEach(function(p) { if (!p || p.deleted || p.hipotecaCancelada || !/hipoteca/i.test(p.garantias || '')) return; var c = prs_calc(p); if (c.pendiente <= 0.005) out.push({ icon: '🏛️', t: 'Cancela la hipoteca de garantía del préstamo a ' + (p.deudor || ''), s: 'Ya ha devuelto todo el capital · notario y registro · Finanzas → Préstamos', accion: 'prestamo', empresa: emp }); }); } catch (e) {} finally { window._finEmpForzada = null; }
   });
   return out;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// 16/12/2026 (Patry): 🏛️ LETRAS DEL TESORO (Finanzas, solo Patrimer).
+// Datos: 'fin:letras:patrimer' (lista por id, se sincroniza y entra en la
+// copia de Drive). Tres clases de fila: clase 'letra' (cada letra; su campo
+// "tipo" es el % de la subasta), id 'cfg'
+// (ajustes: tipos de subasta, colchón, reparto, comisión, retención, Indexa)
+// e id 'tramite' (casillas del trámite de la cuenta directa). En el código no
+// va ningún importe ni dato de las letras (el repositorio es público).
+// Cálculos (decididos con Patry el 16/12/2026):
+// - Rendimiento bruto = nominal − efectivo. Si aún no se sabe el nominal, se
+//   estima como efectivo × tipo × meses / 12 y se marca "estimado".
+// - Comisión del Banco de España SOLO al cobrar (al reinvertir no hay
+//   transferencia): 1,5 ‰ de lo que se cobra, mín. 0,90 €, máx. 200 € (editable).
+// - Retención: 0 % por defecto (las Letras en cuenta directa no llevan
+//   retención), editable en Ajustes por si algún día la hubiera.
+// - Neto = bruto − comisión − retención (lo que de verdad gana la sociedad);
+//   "Entra en cuenta" = lo que se cobra − comisión − retención.
+// - Reinversión solo a 6 o 12 meses (la de 3 meses no se puede reinvertir).
+// Se nota en: Patrimonio (efectivo de las letras vivas), Cierre del mes e
+// Histórico (como invertido), Tesorería (lo que entra al vencer, solo las que
+// se van a cobrar) y Pendientes (desde 30 días antes; urgente a 7 días).
+// ═══════════════════════════════════════════════════════════════════════
+var LET_CFG0 = { t3: 2.732, t6: 2.892, t9: 2.987, t12: 3.071, colchon: 0, pctLetras: 70, comPm: 1.5, comMin: 0.9, comMax: 200, retPct: 0, idxRent: 2.05, idxTarifa: 0.447 };
+var LET_TFECHA0 = '2026-12';
+var LET_TRAMITE = [
+  ['Carta al Departamento Jurídico del Banco de España', 'Se presenta en un Registro presencial (central o sucursal), antes de la cita'],
+  ['Documentos originales adjuntos a la carta', 'NIF (y LEI si corresponde), certificado de titularidad de la cuenta bancaria, escritura de constitución y modificaciones, poderes inscritos, titularidad real y BORME'],
+  ['Designar a las personas autorizadas con firma', 'Nombre completo y teléfono'],
+  ['Cita previa en una sucursal', '<a href="https://cita-previa-bde.clorian.com/" target="_blank" rel="noopener" style="color:#5b8dee;">cita-previa-bde.clorian.com</a>'],
+  ['Pedir los formularios oficiales de suscripción y reinversión', 'Solo se admiten los oficiales'],
+  ['Avisar al asesor', 'Para que registre la venta de fondos y la compra de Letras']
+];
+var _letEd = null;
+function let_all() { var p = window._finEmpForzada; window._finEmpForzada = 'patrimer'; try { return fin_load('fin:letras'); } finally { window._finEmpForzada = p; } }
+function let_saveAll(l) { var p = window._finEmpForzada; window._finEmpForzada = 'patrimer'; try { fin_save('fin:letras', l); } finally { window._finEmpForzada = p; } }
+function let_letras() { return let_all().filter(function(x) { return x && !x.deleted && x.clase === 'letra'; }); }
+function let_n(v) { return Math.round((parseFloat(v) || 0) * 100) / 100; }
+function let_cfg() {
+  var c = let_all().filter(function(x) { return x && x.id === 'cfg'; })[0] || {}, o = {};
+  for (var k in LET_CFG0) { var v = parseFloat(c[k]); o[k] = (c[k] != null && c[k] !== '' && isFinite(v)) ? v : LET_CFG0[k]; }
+  o.tFecha = c.tFecha || LET_TFECHA0;
+  return o;
+}
+function let_pct(v, d) { return (Math.round((parseFloat(v) || 0) * Math.pow(10, d == null ? 3 : d)) / Math.pow(10, d == null ? 3 : d)).toString().replace('.', ',') + ' %'; }
+function let_eur0(v) { return fmtGlobal(Math.round(v)) + ' €'; }
+function let_sumaMeses(iso, n) {
+  var p = String(iso || '').split('-'); if (p.length < 3) return '';
+  var d = new Date(+p[0], +p[1] - 1 + n, +p[2], 12);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function let_comision(imp, cfg) { cfg = cfg || let_cfg(); if (!(imp > 0)) return 0; return let_n(Math.min(cfg.comMax, Math.max(cfg.comMin, imp * cfg.comPm / 1000))); }
+function let_venc(l) { return l.vencimiento || (l.emision ? let_sumaMeses(l.emision, +l.plazo || 0) : ''); }
+function let_estado(l) { return l.estado || 'viva'; }
+function let_calc(l, cfg) {
+  cfg = cfg || let_cfg();
+  var ef = let_n(l.efectivo), nom = let_n(l.nominal), meses = +l.plazo || 0, tipo = parseFloat(l.tipo) || 0;
+  var est = !(nom > ef);
+  var bruto = est ? let_n(ef * tipo / 100 * meses / 12) : let_n(nom - ef);
+  var aCobrar = est ? let_n(ef + bruto) : nom;
+  var cobra = let_estado(l) === 'cobrada' || (let_estado(l) === 'viva' && l.alVencer === 'cobrar');
+  var com = cobra ? let_comision(aCobrar, cfg) : 0;
+  var ret = let_n(bruto * cfg.retPct / 100);
+  var v = let_venc(l), dias = v ? prs_dias(_fechaHoyLocal(), v) : null;
+  var plazoDias = (l.emision && v) ? prs_dias(l.emision, v) : Math.round(meses * 365 / 12);
+  return { efectivo: ef, nominal: aCobrar, estimado: est, bruto: bruto, comision: com, retencion: ret, neto: let_n(bruto - com - ret),
+    entra: let_n(aCobrar - com - ret), venc: v, dias: dias, cobra: cobra, tae: ef > 0 && plazoDias > 0 ? bruto / ef * 365 / plazoDias * 100 : 0 };
+}
+// Efectivo de las letras vivas (para el patrimonio). Solo Patrimer.
+function let_totalVivo(emp) {
+  if ((emp || fin_emp()) !== 'patrimer') return 0;
+  var t = 0; try { let_letras().forEach(function(l) { if (let_estado(l) === 'viva') t += let_n(l.efectivo); }); } catch (e) {}
+  return let_n(t);
+}
+// Lo que entra en la cuenta al vencer (Tesorería): solo las vivas que se van a cobrar.
+function let_entradasTesoreria(emp) {
+  if (emp !== 'patrimer') return [];
+  var cfg = let_cfg(), out = [];
+  let_letras().forEach(function(l) { if (let_estado(l) !== 'viva' || l.alVencer !== 'cobrar') return; var c = let_calc(l, cfg); if (c.venc) out.push({ fecha: c.venc, t: 'Letra del Tesoro ' + l.plazo + ' meses', imp: c.entra, nota: 'nominal − comisión' + (c.retencion ? ' − retención' : '') + (c.estimado ? ' · estimado' : '') }); });
+  return out;
+}
+function let_fechaCorta(f) { var M = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'], p = String(f || '').split('-'); return p.length === 3 ? (+p[2]) + ' ' + M[+p[1] - 1] + ' ' + p[0] : (f || ''); }
+function let_diasTxt(d) { if (d == null) return ''; if (d > 1) return 'faltan ' + d + ' días'; if (d === 1) return 'vence mañana'; if (d === 0) return 'vence hoy'; return 'vencida hace ' + (-d) + ' día' + (d === -1 ? '' : 's'); }
+
+function let_render() {
+  var sec = document.getElementById('fin-letras-section'), cont = document.getElementById('fin-letras-cont'); if (!sec || !cont) return;
+  if (fin_emp() !== 'patrimer') { sec.style.display = 'none'; return; }
+  sec.style.display = '';
+  var adm = getRol() === 'admin', cfg = let_cfg(), vivas = [], hist = [], anio = _fechaHoyLocal().slice(0, 4);
+  let_letras().forEach(function(l) { var c = let_calc(l, cfg); (let_estado(l) === 'viva' ? vivas : hist).push({ l: l, c: c }); });
+  vivas.sort(function(a, b) { return String(a.c.venc).localeCompare(String(b.c.venc)); });
+  hist.sort(function(a, b) { return String(b.c.venc).localeCompare(String(a.c.venc)); });
+  var card = 'background:var(--navy-mid);border:1px solid var(--border);border-radius:12px;padding:11px 10px;margin-bottom:9px;';
+  var tit = function(t) { return '<div style="font-size:10.5px;letter-spacing:1.4px;color:var(--text-secondary);text-align:center;margin-bottom:7px;font-weight:700;">' + t + '</div>'; };
+  var h = '';
+  // ── Resumen
+  if (vivas.length) {
+    var inv = 0, cob = 0, br = 0, ne = 0;
+    vivas.forEach(function(x) { inv += x.c.efectivo; cob += x.c.nominal; br += x.c.bruto; ne += x.c.neto; });
+    var media = inv > 0 ? vivas.reduce(function(s, x) { return s + x.c.tae * x.c.efectivo; }, 0) / inv : 0;
+    var k = function(e, v, col) { return '<div><div style="font-size:10px;color:var(--text-secondary);">' + e + '</div><div style="font-size:15px;font-weight:800;color:' + (col || 'var(--silver-bright)') + ';white-space:nowrap;">' + v + '</div></div>'; };
+    h += '<div style="' + card + '">' + tit('RESUMEN') + '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;text-align:center;">'
+      + k('Invertido', let_eur0(inv)) + k('A cobrar', let_eur0(cob)) + k('Rend. bruto', let_eur0(br), 'var(--accent-green)') + '</div>'
+      + '<div style="font-size:11px;color:var(--text-secondary);text-align:center;margin-top:7px;">Neto ' + fin_fmt(ne) + ' · rentabilidad media ' + let_pct(media, 2) + ' · ' + vivas.length + ' letra' + (vivas.length === 1 ? '' : 's') + ' viva' + (vivas.length === 1 ? '' : 's') + '</div>';
+    var yb = 0, yn = 0; hist.forEach(function(x) { if (String(x.c.venc).slice(0, 4) === anio) { yb += x.c.bruto; yn += x.c.neto; } });
+    if (yb > 0) h += '<div style="font-size:11px;color:var(--text-secondary);text-align:center;margin-top:3px;">Vencidas en ' + anio + ': ' + fin_fmt(yb) + ' brutos · ' + fin_fmt(yn) + ' netos</div>';
+    h += '</div>';
+    // ── Escalera de vencimientos (12 meses desde el actual)
+    var hoy = new Date(), M = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'], cols = [], mx = 0, fuera = 0;
+    for (var i = 0; i < 13; i++) { var d = new Date(hoy.getFullYear(), hoy.getMonth() + i, 1); cols.push({ ym: d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'), m: M[d.getMonth()], v: 0, p: {} }); }
+    vivas.forEach(function(x) { var ym = String(x.c.venc).slice(0, 7), c = cols.filter(function(o) { return o.ym === ym; })[0]; if (!c) { fuera++; return; } c.v += x.c.nominal; c.p[x.l.plazo] = 1; mx = Math.max(mx, c.v); });
+    var colPl = function(p) { return p[12] && !p[6] ? '#6fbf87' : p[6] && !p[12] ? '#5b8dee' : p[6] && p[12] ? '#4fb3a9' : '#8b93ab'; };
+    h += '<div style="' + card + '">' + tit('ESCALERA DE VENCIMIENTOS') + '<div style="display:flex;align-items:flex-end;gap:3px;height:92px;">'
+      + cols.map(function(c) { return '<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;min-width:0;">' + (c.v > 0 ? '<div style="font-size:7.5px;color:var(--silver-bright);white-space:nowrap;margin-bottom:2px;">' + fmtGlobal(Math.round(c.v)) + '</div>' : '') + '<div title="' + (c.v > 0 ? fin_fmt(c.v) : '') + '" style="width:100%;border-radius:4px 4px 0 0;height:' + (c.v > 0 ? Math.max(8, c.v / mx * 64) : 4) + 'px;background:' + (c.v > 0 ? colPl(c.p) : 'rgba(255,255,255,.08)') + ';"></div></div>'; }).join('')
+      + '</div><div style="display:flex;gap:3px;margin-top:3px;">' + cols.map(function(c) { return '<span style="flex:1;text-align:center;font-size:8.5px;color:var(--text-secondary);">' + c.m + '</span>'; }).join('') + '</div>'
+      + '<div style="font-size:10.5px;color:var(--text-secondary);text-align:center;margin-top:6px;"><span style="color:#5b8dee;">●</span> 6 meses · <span style="color:#6fbf87;">●</span> 12 meses · importe a cobrar' + (fuera ? ' · ' + fuera + ' más adelante' : '') + '</div></div>';
+  }
+  // ── Mis letras
+  var fila = function(x, vivaFila) {
+    var l = x.l, c = x.c, est = let_estado(l);
+    var sub = vivaFila ? ('Vence ' + let_fechaCorta(c.venc) + ' · ' + let_diasTxt(c.dias)) : ((est === 'reinvertida' ? '🔁 Reinvertida' : '💶 Cobrada') + ' · ' + let_fechaCorta(c.venc) + ' · neto ' + fin_fmt(c.neto));
+    var diasCol = vivaFila && c.dias != null && c.dias <= 7 ? (c.dias < 0 ? '#e57373' : '#e0a23a') : '';
+    var r = '<div style="padding:9px 0;border-top:1px solid rgba(255,255,255,.06);"><div style="display:flex;align-items:center;gap:8px;">'
+      + (adm ? '<span onclick="let_editar(\'' + l.id + '\')" style="color:var(--text-secondary);font-size:16px;width:18px;text-align:center;cursor:pointer;">✎</span>' : '')
+      + '<div style="flex:1;min-width:0;"><div style="font-size:13.5px;color:var(--silver-bright);"><b>' + l.plazo + ' meses</b> · ' + let_pct(l.tipo) + '</div><div style="font-size:10.5px;color:' + (diasCol || 'var(--text-secondary)') + ';">' + sub + '</div></div>'
+      + '<div style="text-align:right;"><div style="font-size:13.5px;font-weight:700;color:var(--silver-bright);white-space:nowrap;">' + fin_fmt(c.efectivo) + '</div><div style="font-size:10.5px;color:var(--accent-green);white-space:nowrap;">+' + fin_fmt(c.bruto) + (c.estimado ? ' est.' : '') + '</div></div>'
+      + (adm ? '<span onclick="let_borrar(\'' + l.id + '\')" style="color:#e57373;font-size:16px;font-weight:700;width:18px;text-align:right;cursor:pointer;">✕</span>' : '') + '</div>';
+    if (vivaFila) {
+      var chip = function(v, t) { var on = l.alVencer === v; return '<span ' + (adm ? 'onclick="let_alVencer(\'' + l.id + '\',\'' + v + '\')" ' : '') + 'style="font-size:11.5px;padding:4px 10px;border-radius:9px;cursor:' + (adm ? 'pointer' : 'default') + ';border:1px solid ' + (on ? '#d4af37' : 'var(--border)') + ';color:' + (on ? '#d4af37' : 'var(--text-secondary)') + ';">' + t + '</span>'; };
+      r += '<div style="display:flex;justify-content:center;align-items:center;gap:6px;margin-top:7px;flex-wrap:wrap;"><span style="font-size:10.5px;color:var(--text-secondary);">Al vencer:</span>' + chip('reinvertir', '🔁 Reinvertir') + chip('cobrar', '💶 Cobrar') + '</div>';
+      r += '<div style="font-size:10.5px;color:var(--text-secondary);text-align:center;margin-top:4px;">' + (l.alVencer === 'cobrar' ? 'Entran ' + fin_fmt(c.entra) + ' (comisión ' + fin_fmt(c.comision) + (c.retencion ? ', retención ' + fin_fmt(c.retencion) : '') + ')' : l.alVencer === 'reinvertir' ? 'Sin comisión · neto ' + fin_fmt(c.neto) : 'Si cobras: comisión ' + fin_fmt(let_comision(c.nominal, cfg)) + ' · si reinviertes: 0 €') + '</div>';
+      if (adm && c.dias != null && c.dias <= 0) r += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:7px;"><div onclick="let_reinvertir(\'' + l.id + '\')" style="text-align:center;border:1px solid #5b8dee;color:#5b8dee;border-radius:10px;padding:7px;font-size:12px;font-weight:700;cursor:pointer;">🔁 Registrar reinversión</div><div onclick="let_cobrar(\'' + l.id + '\')" style="text-align:center;border:1px solid var(--accent-green);color:var(--accent-green);border-radius:10px;padding:7px;font-size:12px;font-weight:700;cursor:pointer;">💶 Marcar cobrada</div></div>';
+    }
+    return r + '</div>';
+  };
+  h += '<div style="' + card + '">' + tit('MIS LETRAS');
+  if (!vivas.length) h += '<div style="font-size:12px;color:var(--text-secondary);text-align:center;padding:6px 0;">Aún no hay Letras vivas.' + (adm ? ' Pulsa ＋ para apuntar la primera.' : '') + '</div>';
+  vivas.forEach(function(x) { h += fila(x, true); });
+  if (hist.length) h += '<details style="margin-top:4px;"><summary style="list-style:none;text-align:center;font-size:12px;color:var(--text-secondary);cursor:pointer;padding:6px;">▸ Vencidas (' + hist.length + ')</summary>' + hist.map(function(x) { return fila(x, false); }).join('') + '</details>';
+  if (adm) h += '<div onclick="let_nueva()" style="text-align:center;border:1px solid #5b8dee;color:#5b8dee;border-radius:12px;padding:9px;font-weight:700;font-size:13px;margin-top:8px;cursor:pointer;">＋ Nueva letra</div>';
+  h += '</div>';
+  // ── Herramientas
+  var det = function(t, cuerpo) { return '<details style="' + card + '"><summary style="list-style:none;text-align:center;font-size:11px;letter-spacing:1.3px;color:var(--text-secondary);font-weight:700;cursor:pointer;">' + t + '</summary><div style="margin-top:9px;">' + cuerpo + '</div></details>'; };
+  var inp = 'width:100%;background:var(--navy-dark);border:1px solid var(--border);border-radius:9px;color:var(--silver-bright);font-size:14px;padding:8px;box-sizing:border-box;text-align:center;';
+  var lb = function(t) { return '<div style="font-size:10px;color:var(--text-secondary);text-align:center;margin:7px 0 3px;letter-spacing:.8px;">' + t + '</div>'; };
+  var res = function(id) { return '<div id="' + id + '" style="background:var(--navy-dark);border-radius:9px;padding:8px;text-align:center;font-size:12.5px;margin-top:7px;color:var(--silver-bright);"></div>'; };
+  var saldoFondos = 0; try { var _pf = window._finEmpForzada; window._finEmpForzada = 'patrimer'; fin_visibles('fin:fondos').forEach(function(f) { saldoFondos += numES(f.valor); }); window._finEmpForzada = _pf; } catch (eF) { window._finEmpForzada = null; }
+  var saldoCC = 0; try { var _pe = window._finEmpForzada; window._finEmpForzada = 'patrimer'; fin_visibles('fin:cuentas').forEach(function(c) { saldoCC += numES(c.saldo); }); window._finEmpForzada = _pe; } catch (eS) { window._finEmpForzada = null; }
+  h += det('💧 REGLA DE LIQUIDEZ', lb('SALDO CUENTA CORRIENTE') + '<input id="let-liq-saldo" inputmode="decimal" oninput="let_herr()" onfocus="focusInputEl(this)" onblur="fmtInputEl(this);let_herr()" value="' + fmtGlobal(Math.round(saldoCC)) + '" style="' + inp + '">'
+    + '<div style="font-size:10.5px;color:var(--text-secondary);text-align:center;margin-top:5px;">' + (cfg.colchon > 0 ? 'Colchón ' + let_eur0(cfg.colchon) : '⚠️ Pon tu colchón en ⚙️ Ajustes') + ' · ' + fmtGlobal(cfg.pctLetras) + ' % Letras / ' + fmtGlobal(100 - cfg.pctLetras) + ' % Indexa renta variable</div>' + res('let-liq-res'));
+  h += det('🧾 COMISIÓN AL COBRAR', lb('IMPORTE QUE SE COBRA (NOMINAL)') + '<input id="let-com-imp" inputmode="decimal" oninput="let_herr()" onfocus="focusInputEl(this)" onblur="fmtInputEl(this);let_herr()" value="" placeholder="Importe" style="' + inp + '">' + res('let-com-res'));
+  h += det('⚖️ INDEXA vs LETRAS', '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;"><div>' + lb('IMPORTE A COMPARAR') + '<input id="let-cmp-tot" inputmode="decimal" oninput="let_herr()" onfocus="focusInputEl(this)" onblur="fmtInputEl(this);let_herr()" value="' + fmtGlobal(Math.round(saldoFondos)) + '" style="' + inp + '"></div><div>' + lb('DE ELLO, EN INDEXA') + '<input id="let-cmp-idx" inputmode="decimal" oninput="let_herr()" onfocus="focusInputEl(this)" onblur="fmtInputEl(this);let_herr()" value="0" style="' + inp + '"></div></div>'
+    + lb('SALDO TOTAL EN INDEXA (para la tarifa)') + '<input id="let-cmp-saldo" inputmode="decimal" oninput="let_herr()" onfocus="focusInputEl(this)" onblur="fmtInputEl(this);let_herr()" value="' + fmtGlobal(Math.round(saldoFondos)) + '" style="' + inp + '">' + '<div id="let-cmp-res" style="margin-top:8px;"></div>');
+  var th = let_all().filter(function(x) { return x && x.id === 'tramite'; })[0] || {}, hechos = th.hechos || {}, nH = 0;
+  LET_TRAMITE.forEach(function(p, i) { if (hechos[i]) nH++; });
+  h += det('✅ TRÁMITE CUENTA DIRECTA BdE (' + nH + '/' + LET_TRAMITE.length + ')', LET_TRAMITE.map(function(p, i) {
+    return '<div ' + (adm ? 'onclick="let_tramite(' + i + ')" ' : '') + 'style="display:flex;gap:9px;align-items:flex-start;padding:7px 2px;border-top:' + (i ? '1px solid rgba(255,255,255,.06)' : 'none') + ';cursor:' + (adm ? 'pointer' : 'default') + ';"><span style="font-size:16px;line-height:1.1;color:' + (hechos[i] ? 'var(--accent-green)' : 'var(--text-secondary)') + ';">' + (hechos[i] ? '☑' : '☐') + '</span><div style="flex:1;"><div style="font-size:12.5px;color:var(--silver-bright);' + (hechos[i] ? 'text-decoration:line-through;opacity:.7;' : '') + '">' + (i + 1) + '. ' + p[0] + '</div><div style="font-size:10.5px;color:var(--text-secondary);">' + p[1] + '</div></div></div>';
+  }).join('') + '<div style="font-size:10.5px;color:var(--text-secondary);text-align:center;margin-top:6px;">Subastas de 6 y 12 meses: mensuales. Ingresa el dinero antes de las 14 h del día hábil anterior a la subasta.</div>');
+  h += '<div style="font-size:10.5px;color:var(--text-secondary);text-align:center;margin:4px 0 2px;">Tipos de subasta (' + cfg.tFecha.split('-').reverse().join('/') + '): 3 m ' + let_pct(cfg.t3) + ' · 6 m ' + let_pct(cfg.t6) + ' · 9 m ' + let_pct(cfg.t9) + ' · 12 m ' + let_pct(cfg.t12) + '</div>';
+  if (adm) h += '<div onclick="let_ajustes()" style="text-align:center;font-size:12px;color:#5b8dee;cursor:pointer;padding:6px;">⚙️ Ajustes (tipos, colchón, comisión, Indexa)</div>';
+  h += '<div style="font-size:10px;color:var(--text-secondary);text-align:center;opacity:.8;">Las Letras en cuenta directa del Banco de España no llevan retención. Neto = bruto − comisión − retención.</div>';
+  cont.innerHTML = h;
+  let_herr();
+}
+// Recalcula las tres herramientas (liquidez, comisión, comparador).
+function let_herr() {
+  var cfg = let_cfg(), g = function(id) { var e = document.getElementById(id); return e ? numES(e.value) : 0; };
+  var lr = document.getElementById('let-liq-res');
+  if (lr) { var s = g('let-liq-saldo'), sob = Math.max(0, s - cfg.colchon), aL = sob * cfg.pctLetras / 100;
+    lr.innerHTML = sob > 0 ? 'Sobrante <b>' + let_eur0(sob) + '</b><br>→ Letras <b style="color:var(--accent-green);">' + let_eur0(aL) + '</b> · Indexa RV <b style="color:var(--accent-green);">' + let_eur0(sob - aL) + '</b>' : 'No hay sobrante: el saldo no pasa del colchón de ' + let_eur0(cfg.colchon); }
+  var cr = document.getElementById('let-com-res');
+  if (cr) { var ci = g('let-com-imp'); cr.innerHTML = 'Comisión <b style="color:#d4af37;">' + fin_fmt(let_comision(ci, cfg)) + '</b><br><span style="font-size:10.5px;color:var(--text-secondary);">' + String(cfg.comPm).replace('.', ',') + ' ‰ · mín. ' + fin_fmt(cfg.comMin) + ' · máx. ' + fin_fmt(cfg.comMax) + ' · al reinvertir: 0 €</span>'; }
+  var mr = document.getElementById('let-cmp-res');
+  if (mr) {
+    var A = g('let-cmp-tot'), I = Math.min(A, g('let-cmp-idx')), S = g('let-cmp-saldo'), ri = cfg.idxRent / 100, t6 = cfg.t6 / 100, t12 = cfg.t12 / 100;
+    var filas = [['Todo en Indexa monetario', A * ri], [fmtGlobal(Math.round(I)) + ' Indexa + ' + fmtGlobal(Math.round(A - I)) + ' Letras', I * ri + (A - I) / 2 * t6 + (A - I) / 2 * t12], ['Todo en Letras 6 + 12 meses', A / 2 * t6 + A / 2 * t12], ['Todo a 12 meses', A * t12]];
+    if (!(I > 0 && I < A)) filas.splice(1, 1);
+    var best = Math.max.apply(null, filas.map(function(f) { return f[1]; }));
+    mr.innerHTML = '<div style="font-size:10.5px;color:var(--text-secondary);text-align:center;margin-bottom:4px;">Rendimiento bruto estimado en un año</div>' + filas.map(function(f) { return '<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 2px;border-top:1px solid rgba(255,255,255,.06);font-size:12px;"><span>' + f[0] + '</span><b style="color:' + (f[1] === best ? 'var(--accent-green)' : 'var(--silver-bright)') + ';white-space:nowrap;">≈ ' + let_eur0(f[1]) + '</b></div>'; }).join('')
+      + (I > 0 ? '<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 2px;border-top:1px solid var(--border);font-size:12px;"><span>Lo que dejas de ganar con ' + fmtGlobal(Math.round(I)) + ' en Indexa</span><b style="white-space:nowrap;">≈ ' + let_eur0(I * ((t6 + t12) / 2 - ri)) + '/año</b></div>' : '')
+      + '<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 2px;font-size:12px;"><span>Tarifa Indexa con ' + fmtGlobal(Math.round(S)) + ' (' + let_pct(cfg.idxTarifa) + ')</span><b style="white-space:nowrap;">' + fin_fmt(S * cfg.idxTarifa / 100) + '/año</b></div>'
+      + '<div style="font-size:10px;color:var(--text-secondary);text-align:center;margin-top:4px;">Indexa monetario al ' + let_pct(cfg.idxRent, 2) + '. Tipos y tarifa en ⚙️ Ajustes.</div>';
+  }
+}
+function let_refrescar() { let_render(); try { fin_calcPatrimonio(); } catch (e) {} try { tes_render(); } catch (e) {} try { pend_render(); } catch (e) {} }
+function let_lbl(t) { return prs_lbl(t); }
+function let_seg(grupo, ops, sel) {
+  return '<div style="display:flex;justify-content:center;gap:6px;">' + ops.map(function(o) { var on = String(o[0]) === String(sel); return '<span id="let-' + grupo + '-' + o[0] + '" onclick="let_segSel(\'' + grupo + '\',\'' + o[0] + '\')" style="flex:1;text-align:center;font-size:13px;padding:8px 4px;border-radius:10px;cursor:pointer;border:1px solid ' + (on ? '#d4af37' : 'var(--border)') + ';color:' + (on ? '#d4af37' : (o[2] ? 'rgba(160,170,190,.55)' : 'var(--silver-bright)')) + ';">' + o[1] + '</span>'; }).join('') + '</div>';
+}
+var LET_OPS = { plazo: [[6, '6 meses'], [12, '12 meses'], [3, '3 m', 1], [9, '9 m', 1]], plazoR: [[6, '6 meses'], [12, '12 meses']], alv: [['reinvertir', '🔁 Reinvertir'], ['cobrar', '💶 Cobrar']], est: [['viva', 'Viva'], ['reinvertida', 'Reinvertida'], ['cobrada', 'Cobrada']] };
+function let_segSel(grupo, v) {
+  if (!_letEd) return;
+  var ops = grupo === 'plazo' ? (_letEd.origen ? LET_OPS.plazoR : LET_OPS.plazo) : LET_OPS[grupo];
+  ops.forEach(function(o) { var e = document.getElementById('let-' + grupo + '-' + o[0]); if (!e) return; var on = String(o[0]) === String(v); e.style.borderColor = on ? '#d4af37' : 'var(--border)'; e.style.color = on ? '#d4af37' : (o[2] ? 'rgba(160,170,190,.55)' : 'var(--silver-bright)'); });
+  if (grupo === 'plazo') {
+    var cambia = String(_letEd.plazo) !== String(v); _letEd.plazo = +v;
+    var ti = document.getElementById('let-f-tipo'); if (ti && (cambia || !ti.value)) ti.value = String(let_cfg()['t' + v]).replace('.', ',');
+    var nt = document.getElementById('let-f-nota39'); if (nt) nt.style.display = (+v === 3 || +v === 9) ? 'block' : 'none';
+  } else if (grupo === 'alv') _letEd.alVencer = v; else if (grupo === 'est') _letEd.estado = v;
+  let_formCalc();
+}
+function let_nueva() { let_editar(''); }
+function let_editar(id, base) {
+  if (bloqueaSiViewer('Apuntar una letra')) return;
+  var cfg = let_cfg(), l = id ? let_letras().filter(function(x) { return x.id === id; })[0] : null;
+  l = l || base || { plazo: 6, tipo: cfg.t6, estado: 'viva', alVencer: 'reinvertir' };
+  _letEd = { id: id || '', plazo: +l.plazo || 6, alVencer: l.alVencer || '', estado: let_estado(l), origen: l.origen || '' };
+  var I = PRS_INP, money = function(k, v) { return '<input id="' + k + '" inputmode="decimal" oninput="let_formCalc()" onfocus="focusInputEl(this)" onblur="fmtInputEl(this);let_formCalc()" value="' + (v ? fmtGlobal(let_n(v)) : '') + '" style="' + I + '">'; };
+  var fecha = function(k, v) { return '<input id="' + k + '" type="date" onchange="let_formCalc()" value="' + sib_esc(v || '') + '" style="' + I + '-webkit-appearance:none;appearance:none;">'; };
+  prs_capa('<div style="text-align:center;font-family:\'Rajdhani\',sans-serif;font-size:16px;font-weight:700;letter-spacing:1px;color:var(--silver-bright);">🏛️ ' + (_letEd.origen ? 'REINVERSIÓN' : id ? 'LETRA DEL TESORO' : 'NUEVA LETRA') + '</div>'
+    + (_letEd.origen ? '<div style="font-size:11.5px;color:var(--text-secondary);text-align:center;margin-top:4px;">Solo a 6 o 12 meses · sin comisión. La letra que vence quedará como «reinvertida».</div>' : '')
+    + let_lbl('PLAZO') + let_seg('plazo', _letEd.origen ? LET_OPS.plazoR : LET_OPS.plazo, _letEd.plazo)
+    + '<div id="let-f-nota39" style="display:' + ((_letEd.plazo === 3 || _letEd.plazo === 9) ? 'block' : 'none') + ';font-size:10.5px;color:#e0a23a;text-align:center;margin-top:5px;">Las de 3 y 9 meses no se pueden reinvertir en el mismo plazo</div>'
+    + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><div>' + let_lbl('FECHA DE SUBASTA') + fecha('let-f-subasta', l.subasta) + '</div><div>' + let_lbl('FECHA DE EMISIÓN') + fecha('let-f-emision', l.emision) + '</div></div>'
+    + let_lbl('VENCIMIENTO (si lo dejas vacío, emisión + plazo)') + fecha('let-f-venc', l.vencimiento)
+    + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><div>' + let_lbl('EFECTIVO PAGADO') + money('let-f-ef', l.efectivo) + '</div><div>' + let_lbl('NOMINAL (A COBRAR)') + money('let-f-nom', l.nominal) + '</div></div>'
+    + '<div style="font-size:10.5px;color:var(--text-secondary);text-align:center;margin-top:4px;">Si aún no tienes el resguardo, deja el nominal vacío: la app lo estima</div>'
+    + let_lbl('TIPO DE LA SUBASTA (%)') + '<input id="let-f-tipo" inputmode="decimal" oninput="let_formCalc()" value="' + (l.tipo != null && l.tipo !== '' ? String(l.tipo).replace('.', ',') : '') + '" style="' + I + '">'
+    + let_lbl('AL VENCER') + let_seg('alv', LET_OPS.alv, _letEd.alVencer)
+    + (id ? let_lbl('ESTADO') + let_seg('est', LET_OPS.est, _letEd.estado) : '')
+    + let_lbl('NOTAS') + '<input id="let-f-notas" value="' + sib_esc(l.notas || '') + '" style="' + I + '">'
+    + '<div id="let-f-res" style="background:var(--navy-mid);border-radius:10px;padding:9px;text-align:center;font-size:12.5px;margin-top:12px;color:var(--silver-bright);"></div>'
+    + prs_botones('let_guardar()'));
+  let_formCalc();
+}
+function let_formLeer() {
+  var g = function(k) { var e = document.getElementById(k); return e ? e.value.trim() : ''; };
+  return { plazo: _letEd.plazo, subasta: g('let-f-subasta'), emision: g('let-f-emision'), vencimiento: g('let-f-venc'), efectivo: numES(g('let-f-ef')), nominal: numES(g('let-f-nom')),
+    tipo: parseFloat(g('let-f-tipo').replace(',', '.')) || 0, alVencer: _letEd.alVencer, estado: _letEd.estado, notas: g('let-f-notas') };
+}
+function let_formCalc() {
+  var r = document.getElementById('let-f-res'); if (!r || !_letEd) return;
+  var l = let_formLeer();
+  if (!(l.efectivo > 0)) { r.innerHTML = '<span style="color:var(--text-secondary);">Pon el efectivo pagado para ver el rendimiento</span>'; return; }
+  var c = let_calc(l);
+  r.innerHTML = 'Rendimiento bruto <b style="color:var(--accent-green);">' + fin_fmt(c.bruto) + '</b>' + (c.estimado ? ' <span style="color:var(--text-secondary);">(estimado)</span>' : '') + ' · ≈ ' + let_pct(c.tae, 2) + ' anual'
+    + '<br>Comisión ' + fin_fmt(c.comision) + (c.retencion ? ' · retención ' + fin_fmt(c.retencion) : '') + ' · <b>neto ' + fin_fmt(c.neto) + '</b>'
+    + (c.venc ? '<br><span style="color:var(--text-secondary);font-size:11.5px;">Vence ' + let_fechaCorta(c.venc) + ' · ' + let_diasTxt(c.dias) + (c.cobra ? ' · entran ' + fin_fmt(c.entra) : '') + '</span>' : '');
+}
+function let_guardar() {
+  if (bloqueaSiViewer('Apuntar una letra') || !_letEd) return;
+  var f = let_formLeer();
+  if (!(f.efectivo > 0)) { avisar('Pon el efectivo pagado.'); return; }
+  if (!f.emision && !f.vencimiento) { avisar('Pon la fecha de emisión o la de vencimiento.'); return; }
+  if (f.nominal > 0 && f.nominal <= f.efectivo) { avisar('El nominal (lo que cobrarás) tiene que ser mayor que el efectivo pagado. Si no lo sabes aún, déjalo vacío.'); return; }
+  if (!f.nominal && !(f.tipo > 0)) { avisar('Pon el tipo de la subasta o el nominal del resguardo.'); return; }
+  var all = let_all(), ahora = new Date().toISOString(), l = _letEd.id ? all.filter(function(x) { return x && x.id === _letEd.id; })[0] : null;
+  if (!l) { l = { id: 'let_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), clase: 'letra', creado: ahora }; all.push(l); }
+  l.clase = 'letra'; l.plazo = f.plazo; l.tipo = f.tipo; l.subasta = f.subasta; l.emision = f.emision; l.vencimiento = f.vencimiento; l.efectivo = f.efectivo; l.nominal = f.nominal || '';
+  l.alVencer = f.alVencer; l.estado = f.estado || 'viva'; l.notas = f.notas; l.updatedAt = ahora;
+  if (_letEd.origen) { l.origen = _letEd.origen; var o = all.filter(function(x) { return x && x.id === _letEd.origen; })[0]; if (o) { o.estado = 'reinvertida'; o.alVencer = 'reinvertir'; o.reinvertidaEn = l.id; o.updatedAt = ahora; } }
+  let_saveAll(all); prs_cerrarCapa(); _letEd = null; let_refrescar();
+}
+
+function let_borrar(id) {
+  if (bloqueaSiViewer('Borrar una letra')) return;
+  showConfirm('🗑️', '¿Borrar esta letra?', 'Deja de contar en el patrimonio, la tesorería y los avisos.', [
+    { label: 'Cancelar', cls: 'c', fn: function() {} },
+    { label: 'Borrar', cls: 'r', fn: function() { var all = let_all(), l = all.filter(function(x) { return x && x.id === id; })[0]; if (!l) return; l.deleted = true; l.updatedAt = new Date().toISOString(); let_saveAll(all); let_refrescar(); } }
+  ]);
+}
+function let_alVencer(id, v) {
+  if (bloqueaSiViewer('Cambiar qué hacer al vencer')) return;
+  var all = let_all(), l = all.filter(function(x) { return x && x.id === id; })[0]; if (!l) return;
+  l.alVencer = l.alVencer === v ? '' : v; l.updatedAt = new Date().toISOString(); let_saveAll(all); let_refrescar();
+}
+// Al vencer, reinvertir: abre la letra nueva rellenada (lo cobrado pasa a ser el efectivo).
+function let_reinvertir(id) {
+  var l = let_letras().filter(function(x) { return x.id === id; })[0]; if (!l) return;
+  var c = let_calc(l), cfg = let_cfg(), pl = (+l.plazo === 12) ? 12 : 6;
+  let_editar('', { plazo: pl, tipo: cfg['t' + pl], emision: c.venc, efectivo: c.nominal, estado: 'viva', alVencer: 'reinvertir', origen: id });
+}
+function let_cobrar(id) {
+  if (bloqueaSiViewer('Marcar una letra como cobrada')) return;
+  var l = let_letras().filter(function(x) { return x.id === id; })[0]; if (!l) return;
+  var c = let_calc(Object.assign({}, l, { alVencer: 'cobrar' }));
+  showConfirm('💶', '¿Marcar como cobrada?', 'Entran ' + fin_fmt(c.entra) + ' en la cuenta: ' + fin_fmt(c.nominal) + ' − comisión ' + fin_fmt(c.comision) + (c.retencion ? ' − retención ' + fin_fmt(c.retencion) : '') + '. Rendimiento neto ' + fin_fmt(c.neto) + '. Recuerda actualizar el saldo de la cuenta.', [
+    { label: 'Cancelar', cls: 'c', fn: function() {} },
+    { label: 'Cobrada', cls: 'g', fn: function() { var all = let_all(), x = all.filter(function(y) { return y && y.id === id; })[0]; if (!x) return; x.estado = 'cobrada'; x.alVencer = 'cobrar'; x.fechaCobro = _fechaHoyLocal(); x.updatedAt = new Date().toISOString(); let_saveAll(all); let_refrescar(); } }
+  ]);
+}
+function let_tramite(i) {
+  if (bloqueaSiViewer('Marcar un paso del trámite')) return;
+  var all = let_all(), t = all.filter(function(x) { return x && x.id === 'tramite'; })[0];
+  if (!t) { t = { id: 'tramite', hechos: {} }; all.push(t); }
+  t.hechos = t.hechos || {}; t.hechos[i] = !t.hechos[i]; t.updatedAt = new Date().toISOString();
+  var abierto = []; document.querySelectorAll('#fin-letras-cont details').forEach(function(d, k) { if (d.open) abierto.push(k); });
+  let_saveAll(all); let_render();
+  var ds = document.querySelectorAll('#fin-letras-cont details'); abierto.forEach(function(k) { if (ds[k]) ds[k].open = true; });
+}
+var LET_AJ = [['t6', 'TIPO 6 MESES (%)'], ['t12', 'TIPO 12 MESES (%)'], ['t3', 'TIPO 3 MESES (%)'], ['t9', 'TIPO 9 MESES (%)'], ['colchon', 'COLCHÓN EN CUENTA (€)'], ['pctLetras', '% DEL SOBRANTE A LETRAS'], ['comPm', 'COMISIÓN AL COBRAR (‰)'], ['comMin', 'COMISIÓN MÍNIMA (€)'], ['comMax', 'COMISIÓN MÁXIMA (€)'], ['retPct', 'RETENCIÓN (%)'], ['idxRent', 'INDEXA MONETARIO, RENTAB. (%)'], ['idxTarifa', 'TARIFA INDEXA (%)']];
+function let_ajustes() {
+  if (bloqueaSiViewer('Cambiar los ajustes de Letras')) return;
+  var cfg = let_cfg(), h = '<div style="text-align:center;font-family:\'Rajdhani\',sans-serif;font-size:16px;font-weight:700;letter-spacing:1px;color:var(--silver-bright);">⚙️ AJUSTES DE LETRAS</div>';
+  h += let_lbl('MES DE LOS TIPOS DE SUBASTA') + '<input id="let-aj-tFecha" type="month" value="' + sib_esc(cfg.tFecha) + '" style="' + PRS_INP + '-webkit-appearance:none;appearance:none;">';
+  h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' + LET_AJ.map(function(a) { var v = cfg[a[0]], txt = (a[0] === 'colchon') ? fmtGlobal(v) : String(v).replace('.', ','); return '<div>' + let_lbl(a[1]) + '<input id="let-aj-' + a[0] + '" inputmode="decimal" value="' + txt + '" style="' + PRS_INP + '"></div>'; }).join('') + '</div>';
+  h += '<div style="font-size:10.5px;color:var(--text-secondary);text-align:center;margin-top:8px;">El reparto a Indexa es el resto hasta 100 %. La tarifa de Indexa viene de Finantres y está sin verificar.</div>';
+  prs_capa(h + prs_botones('let_ajustesGuardar()'));
+}
+function let_ajustesGuardar() {
+  if (bloqueaSiViewer('Cambiar los ajustes de Letras')) return;
+  var all = let_all(), c = all.filter(function(x) { return x && x.id === 'cfg'; })[0];
+  if (!c) { c = { id: 'cfg' }; all.push(c); }
+  var mal = '';
+  LET_AJ.forEach(function(a) { var e = document.getElementById('let-aj-' + a[0]); if (!e) return; var t = e.value.trim(); var v = a[0] === 'colchon' ? numES(t) : parseFloat(t.replace(',', '.')); if (t === '' || !isFinite(v) || v < 0) mal = a[1]; else c[a[0]] = v; });
+  if (mal) { avisar('Revisa el dato: ' + mal); return; }
+  if (c.pctLetras > 100) { avisar('El % a Letras no puede pasar de 100.'); return; }
+  var tf = (document.getElementById('let-aj-tFecha') || {}).value; if (tf) c.tFecha = tf;
+  c.updatedAt = new Date().toISOString(); let_saveAll(all); prs_cerrarCapa(); let_refrescar();
+}
+// Pendientes: letras que vencen en 30 días o menos (o ya vencidas sin registrar).
+function let_avisosPend() {
+  var out = [], cfg = let_cfg();
+  let_letras().forEach(function(l) {
+    if (let_estado(l) !== 'viva') return;
+    var c = let_calc(l, cfg); if (c.dias == null || c.dias > 30) return;
+    var q = 'Letra a ' + l.plazo + ' meses (' + let_eur0(c.nominal) + ')', t, s;
+    if (c.dias < 0) { t = q + ' vencida hace ' + (-c.dias) + ' día' + (c.dias === -1 ? '' : 's'); s = 'Regístrala como reinvertida o cobrada · Finanzas → Letras'; }
+    else {
+      t = (c.dias === 0 ? 'Hoy vence la ' : c.dias === 1 ? 'Mañana vence la ' : 'En ' + c.dias + ' días vence la ') + q.charAt(0).toLowerCase() + q.slice(1);
+      s = l.alVencer === 'cobrar' ? 'Se cobra: comisión ' + fin_fmt(c.comision) + ' · entran ' + fin_fmt(c.entra)
+        : l.alVencer === 'reinvertir' ? 'Se reinvierte (sin comisión) · comprueba la petición de reinversión en el Banco de España'
+        : '¿Reinviertes o cobras? · si cobras, comisión ' + fin_fmt(let_comision(c.nominal, cfg));
+    }
+    out.push({ icon: '🏛️', t: t, s: s, accion: 'letra', empresa: 'patrimer', dias: c.dias, letId: l.id });
+  });
+  return out;
+}
+function let_irA() {
+  try { localStorage.setItem('patrimer:empresa', 'patrimer'); } catch (e) {}
+  showModule('finanzas');
+  setTimeout(function() { var s = document.getElementById('fin-letras-section'); if (s) { if (fin_seccionColapsada('letras')) fin_toggleSeccion('letras'); s.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, 300);
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -24005,10 +24353,11 @@ function fin_patrimonioCalc(emp) {
     var acciones = fin_accValorEmp(emp); // D2
     var urbanitae = fin_urbPendiente(emp); // D6
     var prestamos = prs_capitalPendiente();
+    var letras = let_totalVivo(emp); // 16/12/2026: Letras del Tesoro vivas (efectivo pagado)
     var inmob = inm_patrimonioInmobiliario(emp);
-    var financiero = cuentas + fondos + acciones + urbanitae + prestamos;
+    var financiero = cuentas + fondos + acciones + urbanitae + prestamos + letras;
     var deudas = 0; try { deudas = hip_deudaMia(_fechaHoyLocal(), emp); } catch (eH) {} // 02/12/2026: hipoteca (tu parte)
-    return { emp: emp, cuentas: cuentas, fondos: fondos, acciones: acciones, urbanitae: urbanitae, prestamos: prestamos,
+    return { emp: emp, cuentas: cuentas, fondos: fondos, acciones: acciones, urbanitae: urbanitae, prestamos: prestamos, letras: letras,
       inmob: inmob, financiero: financiero, deudas: deudas, total: financiero + inmob.total - deudas, igc: emp === 'patrimer' ? fin_igcValor() : 0 };
   } finally { window._finEmpForzada = prev; }
 }
@@ -24024,7 +24373,7 @@ function fin_calcPatrimonio() {
     // 08/11/2026 (Patry, opción C + B): en vez de la lista, dos barras de
     // reparto — Financiero / Inmuebles y, debajo, los apartados financieros
     // de mayor a menor (barra + lista con % sobre lo financiero).
-    rowsEl.innerHTML = fin_repartoHtml(cuentas, fondos, acciones, urbanitae, inmob.total, prestamos) +
+    rowsEl.innerHTML = fin_repartoHtml(cuentas, fondos, acciones, urbanitae, inmob.total, prestamos, P.letras) +
       (P.deudas > 0 ? '<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 0 2px;margin-top:6px;border-top:1px solid var(--border);font-size:13px;"><span style="color:var(--silver-bright);">🏦 Hipoteca (tu parte)</span><b style="color:#e57373;">−' + fin_fmt(P.deudas) + '</b></div><div style="font-size:10.5px;color:var(--text-secondary);text-align:center;">El total de arriba ya la descuenta (patrimonio neto)</div>' : '') + // 02/12/2026
       (empresaActivaFin === 'patrimer' ? fin_igcFilaHtml(total, igc) : '');
   }
@@ -24131,7 +24480,7 @@ function fin_patHist_calcularActual() {
   var P = fin_patrimonioCalc(fin_emp());
   return {
     liquidez: P.cuentas,
-    invertido: P.fondos + P.acciones + P.urbanitae + P.prestamos,
+    invertido: P.fondos + P.acciones + P.urbanitae + P.prestamos + (P.letras || 0), // 16/12/2026: + Letras
     inmobiliario: P.inmob.total,
     inmobSinValor: P.inmob.sinValor,
     inmobRefsSinValor: P.inmob.refsSinValor
@@ -24320,6 +24669,7 @@ function fin_patHist_desglose(ov) {
   });
   // 13/11/2026: lo que me deben de préstamos, como una línea más (invertido).
   try { var _prsCap = prs_capitalPendiente(); if (_prsCap > 0) _linea('prestamos', '🤝 Préstamos concedidos').invertido += _prsCap; } catch (ePrs) {}
+  try { var _letV = let_totalVivo(emp); if (_letV > 0) _linea('letras', '🏛️ Letras del Tesoro').invertido += _letV; } catch (eLet) {} // 16/12/2026
   // Orden: Caixa, MyInvestor, Trade Republic, resto, "sin asignar" al final.
   var pref = ['caixa', 'myinvestor', 'traderepublic'];
   orden.sort(function(a, b) {
@@ -27529,6 +27879,7 @@ function pend_calcular() {
       try { var _emgP = emg_avisoPend(); if (_emgP) items.push(_emgP); } catch (eEP) {} // 12/11/2026
       try { sib_avisosFechas().forEach(function(x) { items.push(x); }); } catch (eSF) {} // 15/11/2026
       try { prs_avisosPend().forEach(function(x) { items.push(x); }); } catch (ePA) {} // 13/11/2026
+      try { let_avisosPend().forEach(function(x) { items.push(x); }); } catch (eLA) {} // 16/12/2026: Letras del Tesoro
       try { hip_avisosPend().forEach(function(x) { items.push(x); }); } catch (eHA) {} // 02/12/2026
       // 15/11/2026 (D3): contratos activos cuyo arrendador no es el dueño del piso (un aviso agrupado).
       try { var _iprA = pend_inmPorRef(), _malA = [];
@@ -27605,6 +27956,7 @@ function pend_calcular() {
   // 3) datos del mes para la Renta, 4) datos que faltan e informativos.
   var _nivel = function(it) {
     if (it.icon === '🚨' || it.accion === 'nube' || it.accion === 'copia_drive' || it.icon === '💾' || it.icon === '🔒') return 1;
+    if (it.accion === 'letra') return it.dias <= 7 ? 2 : 4; // 16/12/2026: urgente a 7 días
     if (['contrato', 'ipc', 'subida', 'saveback', 'patrimonio_snapshot'].indexOf(it.accion) >= 0) return 2;
     if (it.accion === 'renta_datos' || it.accion === 'intereses' || it.accion === 'facturacion_mes' || it.accion === 'dividendo') return 3;
     return 4;
@@ -28676,6 +29028,8 @@ function pend_gestionar(i) {
     rgas_ordenarAbrir(); // 08/11/2026
   } else if (it.accion === 'ppconf') {
     fin_ppConfirmar(it.fondoId, it.anio); // 08/11/2026
+  } else if (it.accion === 'letra') {
+    let_irA(); // 16/12/2026
   } else if (it.accion === 'prestamo') {
     try { localStorage.setItem('patrimer:empresa', it.empresa || 'patricio'); } catch (e) {} showModule('finanzas'); setTimeout(function() { var s = document.getElementById('fin-prestamos-section'); if (s) { if (fin_seccionColapsada('prestamos')) fin_toggleSeccion('prestamos'); s.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, 300); // 13/11/2026
   } else if (it.accion === 'hipoteca') {
@@ -29039,6 +29393,7 @@ window._refreshCurrentModule = function(key) {
     'inmuebles:seguros_mediador': 'inmuebles', // 03/12/2026
     'patricio:emergencia': 'finanzas', // 12/11/2026
     'fin:prestamos:patricio': 'finanzas', 'fin:prestamos:patrimer': 'finanzas', // 13/11/2026
+    'fin:letras:patrimer': 'finanzas', // 16/12/2026
     'fin:hipotecas:patricio': 'finanzas', 'fin:hipotecas:patrimer': 'finanzas', 'fin:hist_etapas:patricio': 'finanzas', 'fin:hist_etapas:patrimer': 'finanzas', // 02/12/2026
     'inmuebles:alquileres_mensuales': 'renta',
     'inmuebles:seguro_ibi': 'renta',
