@@ -24533,6 +24533,65 @@ AVM_GEN.push(function copiaDrive(hoy, fin) {
   });
   return out;
 });
+// ── Parte 4 de los avisos del móvil (16/12/2026) ─────────────────────────
+// 28 · Fincas rústicas (se cobran una vez al año, en el aniversario del inicio del contrato):
+//      7 días antes ("¿renovar o actualizar el IPC?") y 7 días después si falta el cobro de ese año
+AVM_GEN.push(function rusticas(hoy, fin) {
+  var out = [], hist = (typeof rus_loadHistorico === 'function') ? rus_loadHistorico() : {}, inmPorRef = pend_inmPorRef();
+  (JSON.parse(localStorage.getItem('contratos:lista') || '[]') || []).forEach(function(c) {
+    if (!c || c.deleted || c.estado !== 'activo' || (c.tipo !== 'rustica' && c.tipo !== 'rusticatemp') || !c.inicio) return;
+    var p = String(c.inicio).slice(0, 10).split('-'); if (p.length !== 3) return;
+    var nombre = c.ref || 'finca'; Object.keys(hist).forEach(function(y) { if (hist[y] && hist[y][c.ref] && hist[y][c.ref].nombre) nombre = hist[y][c.ref].nombre; });
+    var emp = pend_empresaContrato(c, inmPorRef), y0 = parseInt(hoy.slice(0, 4), 10);
+    [y0 - 1, y0, y0 + 1].forEach(function(y) {
+      if (y <= parseInt(p[0], 10)) return;
+      var aniv = y + '-' + p[1] + '-' + p[2], fAntes = avm_suma(aniv, -7), fDesp = avm_suma(aniv, 7);
+      if (c.fin && aniv > String(c.fin).slice(0, 10)) return;
+      if (fAntes >= hoy && fAntes <= fin) out.push({ id: 'rus:' + c.id + ':' + y + ':a', fecha: fAntes, title: '🌾 Finca rústica', body: 'En 7 días cumple el contrato de la finca «' + nombre + '». ¿Toca renovarlo o actualizar el IPC?', nav: { accion: 'contrato', id: c.id, empresa: emp } });
+      var cobrado = !!(hist[String(y)] && hist[String(y)][c.ref]);
+      var est = 0; Object.keys(hist).sort().forEach(function(k) { if (+k < y && hist[k] && hist[k][c.ref]) est = numES(hist[k][c.ref].importe) || est; });
+      if (!cobrado && fDesp >= hoy && fDesp <= fin) out.push({ id: 'rus:' + c.id + ':' + y + ':c', fecha: fDesp, title: '🌾 Finca rústica', body: 'Falta el cobro de ' + y + ' de la finca «' + nombre + '»' + (est ? ' (estimado ~' + avm_eur(est) + ')' : '') + '.', nav: { accion: 'rustico', ref: c.ref, nombre: nombre, empresa: 'patrimer' } });
+    });
+  });
+  return out;
+});
+// 29 · Incidencias abiertas: al cumplir 7 días, al cumplir 15 y cada lunes un resumen de las de más de 15 días
+AVM_GEN.push(function incidencias(hoy, fin) {
+  var out = [], abiertas = (typeof inc_load === 'function' ? inc_load() : []).filter(function(x) { return x && !x.deleted && x.estado !== 'resuelta' && x.fecha; });
+  abiertas.forEach(function(x) {
+    var f0 = String(x.fecha).slice(0, 10), que = (x.ref ? x.ref + ' (' : '') + (x.titulo || 'incidencia') + (x.ref ? ')' : '');
+    [7, 15].forEach(function(d) { var f = avm_suma(f0, d); if (f >= hoy && f <= fin) out.push({ id: 'inc:' + (x.id || f0 + que) + ':' + d, fecha: f, title: '🔧 Incidencias', body: 'La incidencia de ' + que + ' lleva ' + d + ' días abierta.', nav: { accion: 'incidencia' } }); });
+  });
+  for (var f = hoy; f <= fin; f = avm_suma(f, 1)) {
+    if (new Date(f + 'T12:00:00').getDay() !== 1) continue; // lunes
+    var viejas = abiertas.filter(function(x) { return avm_suma(String(x.fecha).slice(0, 10), 15) < f; });
+    if (!viejas.length) continue;
+    var lista = avm_lista(viejas.map(function(x) { return (x.ref ? x.ref + ' (' + (x.titulo || 'incidencia') + ')' : (x.titulo || 'incidencia')); }));
+    out.push({ id: 'incl:' + f, fecha: f, title: '🔧 Incidencias', body: (viejas.length === 1 ? '1 incidencia lleva' : viejas.length + ' incidencias llevan') + ' más de 15 días abierta' + (viejas.length === 1 ? '' : 's') + ': ' + lista + '.', nav: { accion: 'incidencia' } });
+  }
+  return out;
+});
+// 32 · Plan de pensiones: el 1 de marzo, confirmar lo aportado el año anterior con el certificado
+AVM_GEN.push(function planPensiones(hoy, fin) {
+  var out = [];
+  [parseInt(hoy.slice(0, 4), 10), parseInt(hoy.slice(0, 4), 10) + 1].forEach(function(Y) {
+    var f = Y + '-03-01', yA = String(Y - 1); if (f < hoy || f > fin) return;
+    (JSON.parse(localStorage.getItem('fin:fondos:patricio') || '[]') || []).forEach(function(fP) {
+      if (!fP || fP.deleted || !fP.esPlanPensiones || (fP.ppConf && fP.ppConf[yA])) return;
+      var ap = 0; try { ap = fin_ppAportadoAnio(fP, yA); } catch (e) {}
+      out.push({ id: 'pp:' + (fP.id || fP.nombre) + ':' + yA, fecha: f, title: '🏦 Plan de pensiones', body: 'Confirma lo aportado al plan de pensiones en ' + yA + (ap ? ' (' + avm_eur(ap) + ')' : '') + ' con el certificado de la gestora.', nav: { accion: 'ppconf', fondoId: fP.id, anio: yA, empresa: 'patricio' } });
+    });
+  });
+  return out;
+});
+// 33 · "Si me pasa algo": el día en que se cumplen 6 meses desde la última revisión
+AVM_GEN.push(function emergencia(hoy, fin) {
+  var out = [], D = (typeof emg_load === 'function') ? emg_load() : {};
+  if (!D.revisado) return out;
+  var f = avm_suma(String(D.revisado).slice(0, 10), 183);
+  if (f >= hoy && f <= fin) out.push({ id: 'emg:' + String(D.revisado).slice(0, 10), fecha: f, title: '🆘 Si me pasa algo', body: 'Han pasado 6 meses desde la última revisión. Comprueba que seguros, contactos e indicaciones siguen al día.', nav: { accion: 'emergencia', empresa: 'patricio' } });
+  return out;
+});
 // Vigilancia: si GitHub lleva más de 2 días sin ejecutarse (p. ej. porque desactivó la tarea
 // programada) o si este móvil ha dejado de aceptar avisos, sale arriba en Pendientes.
 function avm_avisoEstado() {
@@ -24558,6 +24617,18 @@ function avm_ayudaEstado() {
 function avm_calcular() {
   var hoy = _fechaHoyLocal(), fin = avm_suma(hoy, AVM_DIAS), out = [];
   AVM_GEN.forEach(function(g) { try { (g(hoy, fin) || []).forEach(function(x) { if (x && x.id && x.fecha) out.push(x); }); } catch (e) { console.warn('Avisos (' + (g.name || '?') + '):', e.message); } });
+  // Regla de Patry: si coinciden varios del mismo tipo el mismo día, un solo aviso con todos (uno por línea).
+  var grupos = {}, orden = [];
+  out.forEach(function(x) { var k = x.fecha + '|' + x.title; if (!grupos[k]) { grupos[k] = []; orden.push(k); } grupos[k].push(x); });
+  var MOD = { contrato: 'contratos', ipc: 'contratos', subida: 'contratos', rustico: 'cobros' };
+  out = orden.map(function(k) {
+    var L = grupos[k]; if (L.length === 1) return L[0];
+    L.sort(function(a, b) { return a.id < b.id ? -1 : 1; });
+    var navs = L.map(function(x) { return JSON.stringify(x.nav || null); }), igual = navs.every(function(n) { return n === navs[0]; });
+    var acc = L[0].nav && L[0].nav.accion, mismoTipo = L.every(function(x) { return x.nav && x.nav.accion === acc; });
+    var nav = igual ? L[0].nav : (mismoTipo && MOD[acc] ? { accion: 'avm_modulo', modulo: MOD[acc] } : L[0].nav);
+    return { id: 'g:' + L.map(function(x) { return x.id; }).join('+'), fecha: L[0].fecha, title: L[0].title + ' (' + L.length + ')', body: L.map(function(x) { return '• ' + x.body; }).join('\n'), nav: nav };
+  });
   out.sort(function(a, b) { return a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : (a.id < b.id ? -1 : 1); });
   return out;
 }
