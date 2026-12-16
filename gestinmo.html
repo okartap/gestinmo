@@ -23801,7 +23801,7 @@ function let_render() {
     var diasCol = vivaFila && c.dias != null && c.dias <= 7 ? (c.dias < 0 ? '#e57373' : '#e0a23a') : '';
     var r = '<div style="padding:9px 0;border-top:1px solid rgba(255,255,255,.06);"><div style="display:flex;align-items:center;gap:8px;">'
       + (adm ? '<span onclick="let_editar(\'' + l.id + '\')" style="color:var(--text-secondary);font-size:16px;width:18px;text-align:center;cursor:pointer;">✎</span>' : '')
-      + '<div style="flex:1;min-width:0;"><div style="font-size:13.5px;color:var(--silver-bright);"><b>' + l.plazo + ' meses</b> · ' + let_pct(l.tipo) + '</div><div style="font-size:10.5px;color:' + (diasCol || 'var(--text-secondary)') + ';">' + sub + '</div></div>'
+      + '<div style="flex:1;min-width:0;"><div style="font-size:13.5px;color:var(--silver-bright);"><b>' + l.plazo + ' meses</b> · ' + let_pct(l.tipo) + (l.docSus ? ' <a href="' + sib_esc(l.docSus) + '" target="_blank" rel="noopener" title="Resguardo de la compra" style="text-decoration:none;">📎</a>' : '') + (l.docVen ? ' <a href="' + sib_esc(l.docVen) + '" target="_blank" rel="noopener" title="Resguardo del vencimiento" style="text-decoration:none;">📎</a>' : '') + '</div><div style="font-size:10.5px;color:' + (diasCol || 'var(--text-secondary)') + ';">' + sub + '</div></div>'
       + '<div style="text-align:right;"><div style="font-size:13.5px;font-weight:700;color:var(--silver-bright);white-space:nowrap;">' + fin_fmt(c.efectivo) + '</div><div style="font-size:10.5px;color:var(--accent-green);white-space:nowrap;">+' + fin_fmt(c.bruto) + (c.estimado ? ' est.' : '') + '</div></div>'
       + (adm ? '<span onclick="let_borrar(\'' + l.id + '\')" style="color:#e57373;font-size:16px;font-weight:700;width:18px;text-align:right;cursor:pointer;">✕</span>' : '') + '</div>';
     if (vivaFila) {
@@ -23884,7 +23884,7 @@ function let_editar(id, base) {
   if (bloqueaSiViewer('Apuntar una letra')) return;
   var cfg = let_cfg(), l = id ? let_letras().filter(function(x) { return x.id === id; })[0] : null;
   l = l || base || { plazo: 6, tipo: cfg.t6, estado: 'viva', alVencer: 'reinvertir' };
-  _letEd = { id: id || '', plazo: +l.plazo || 6, alVencer: l.alVencer || '', estado: let_estado(l), origen: l.origen || '' };
+  _letEd = { id: id || '', plazo: +l.plazo || 6, alVencer: l.alVencer || '', estado: let_estado(l), origen: l.origen || '', docSus: l.docSus || '', docVen: l.docVen || '' };
   var I = PRS_INP, money = function(k, v) { return '<input id="' + k + '" inputmode="decimal" oninput="let_formCalc()" onfocus="focusInputEl(this)" onblur="fmtInputEl(this);let_formCalc()" value="' + (v ? fmtGlobal(let_n(v)) : '') + '" style="' + I + '">'; };
   var fecha = function(k, v) { return '<input id="' + k + '" type="date" onchange="let_formCalc()" value="' + sib_esc(v || '') + '" style="' + I + '-webkit-appearance:none;appearance:none;">'; };
   prs_capa('<div style="text-align:center;font-family:\'Rajdhani\',sans-serif;font-size:16px;font-weight:700;letter-spacing:1px;color:var(--silver-bright);">🏛️ ' + (_letEd.origen ? 'REINVERSIÓN' : id ? 'LETRA DEL TESORO' : 'NUEVA LETRA') + '</div>'
@@ -23895,12 +23895,14 @@ function let_editar(id, base) {
     + let_lbl('VENCIMIENTO (si lo dejas vacío, emisión + plazo)') + fecha('let-f-venc', l.vencimiento)
     + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><div>' + let_lbl('EFECTIVO PAGADO') + money('let-f-ef', l.efectivo) + '</div><div>' + let_lbl('NOMINAL (A COBRAR)') + money('let-f-nom', l.nominal) + '</div></div>'
     + '<div style="font-size:10.5px;color:var(--text-secondary);text-align:center;margin-top:4px;">Si aún no tienes el resguardo, deja el nominal vacío: la app lo estima</div>'
+    + let_lbl('RESGUARDOS DEL BANCO DE ESPAÑA (se guardan en Drive)') + '<div id="let-doc-sus"></div><div id="let-doc-ven" style="margin-top:6px;"></div>'
     + let_lbl('TIPO DE LA SUBASTA (%)') + '<input id="let-f-tipo" inputmode="decimal" oninput="let_formCalc()" value="' + (l.tipo != null && l.tipo !== '' ? String(l.tipo).replace('.', ',') : '') + '" style="' + I + '">'
     + let_lbl('AL VENCER') + let_seg('alv', LET_OPS.alv, _letEd.alVencer)
     + (id ? let_lbl('ESTADO') + let_seg('est', LET_OPS.est, _letEd.estado) : '')
     + let_lbl('NOTAS') + '<input id="let-f-notas" value="' + sib_esc(l.notas || '') + '" style="' + I + '">'
     + '<div id="let-f-res" style="background:var(--navy-mid);border-radius:10px;padding:9px;text-align:center;font-size:12.5px;margin-top:12px;color:var(--silver-bright);"></div>'
     + prs_botones('let_guardar()'));
+  let_docPintar('sus'); let_docPintar('ven');
   let_formCalc();
 }
 function let_formLeer() {
@@ -23917,8 +23919,56 @@ function let_formCalc() {
     + '<br>Comisión ' + fin_fmt(c.comision) + (c.retencion ? ' · retención ' + fin_fmt(c.retencion) : '') + ' · <b>neto ' + fin_fmt(c.neto) + '</b>'
     + (c.venc ? '<br><span style="color:var(--text-secondary);font-size:11.5px;">Vence ' + let_fechaCorta(c.venc) + ' · ' + let_diasTxt(c.dias) + (c.cobra ? ' · entran ' + fin_fmt(c.entra) : '') + '</span>' : '');
 }
+// 16/12/2026 (Patry): resguardos del Banco de España (compra y vencimiento) en Drive,
+// carpeta "Letras del Tesoro (Patrimer)/<año>". En la letra solo se guarda el enlace
+// (docSus, docVen); salen en el informe del asesor y en la lista (📎).
+var LET_DOC_TXT = { sus: ['Resguardo de la compra', 'compra'], ven: ['Resguardo del vencimiento', 'vencimiento'] };
+function let_docPintar(k) {
+  var box = document.getElementById('let-doc-' + k); if (!box || !_letEd) return;
+  var url = _letEd['doc' + (k === 'sus' ? 'Sus' : 'Ven')], t = LET_DOC_TXT[k][0];
+  var b = 'flex:1;text-align:center;border-radius:10px;padding:8px;font-size:12px;font-weight:700;cursor:pointer;';
+  if (_letEd.subiendo === k) { box.innerHTML = '<div style="text-align:center;font-size:12px;color:#d4af37;padding:8px;">⏳ Subiendo ' + t.toLowerCase() + ' a Drive…</div>'; return; }
+  box.innerHTML = '<div style="display:flex;gap:6px;align-items:center;">'
+    + (url ? '<a href="' + sib_esc(url) + '" target="_blank" rel="noopener" style="' + b + 'border:1px solid rgba(91,141,238,.5);color:#5b8dee;text-decoration:none;">📎 ' + t + '</a><span onclick="document.getElementById(\'let-doc-in-' + k + '\').click()" style="' + b + 'flex:0 0 auto;border:1px solid var(--border);color:var(--text-secondary);">Cambiar</span><span onclick="let_docQuitar(\'' + k + '\')" style="color:#e57373;font-size:16px;font-weight:700;cursor:pointer;padding:0 4px;">✕</span>'
+      : '<span onclick="document.getElementById(\'let-doc-in-' + k + '\').click()" style="' + b + 'border:1px dashed var(--border);color:var(--silver-bright);">＋ Subir ' + t.toLowerCase() + ' (PDF o foto)</span>')
+    + '</div><input type="file" id="let-doc-in-' + k + '" accept="application/pdf,.pdf,image/*" style="display:none" onchange="let_docElegir(this,\'' + k + '\')">';
+}
+function let_docQuitar(k) { if (!_letEd) return; _letEd['doc' + (k === 'sus' ? 'Sus' : 'Ven')] = ''; let_docPintar(k); }
+function let_docElegir(input, k) {
+  var file = input && input.files && input.files[0]; if (!file || !_letEd) return;
+  if (bloqueaSiViewer('Subir un resguardo')) return;
+  var subir = function() {
+    _letEd.subiendo = k; let_docPintar(k);
+    var f = let_formLeer(), fecha = (k === 'sus' ? (f.emision || f.subasta) : (f.vencimiento || let_venc(f))) || _fechaHoyLocal();
+    var nombre = fecha + '_Letra_' + f.plazo + 'm_' + LET_DOC_TXT[k][1];
+    renta_obtenerCarpeta('Letras del Tesoro (Patrimer)', null, function(err, rootId) {
+      if (err) return fallo(err);
+      renta_obtenerCarpeta(fecha.slice(0, 4), rootId, function(err2, carpetaId) {
+        if (err2) return fallo(err2);
+        var envia = function(blob, ext) {
+          var meta = { name: nombre + ext, parents: [carpetaId] }, form = new FormData();
+          form.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' }));
+          form.append('file', blob, nombre + ext);
+          fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink', { method: 'POST', headers: { 'Authorization': 'Bearer ' + _driveToken }, body: form })
+            .then(function(r) { return r.json(); })
+            .then(function(r) { if (!r || !r.id) return fallo(new Error((r && r.error && r.error.message) || 'sin respuesta')); if (!_letEd) return; _letEd['doc' + (k === 'sus' ? 'Sus' : 'Ven')] = r.webViewLink || ('https://drive.google.com/file/d/' + r.id + '/view'); _letEd.subiendo = ''; let_docPintar(k); })
+            .catch(fallo);
+        };
+        if ((file.type || '').indexOf('image/') === 0) renta_comprimirImagen(file, function(b) { envia(b, '.jpg'); });
+        else { var m = /\.[a-zA-Z0-9]+$/.exec(file.name || ''); envia(file, m ? m[0] : '.pdf'); }
+      });
+    });
+  };
+  var fallo = function(e) { if (_letEd) { _letEd.subiendo = ''; let_docPintar(k); } avisar('No se ha podido subir el resguardo a Drive' + (e && e.message ? ': ' + e.message : '') + '. Si la conexión con Drive ha caducado, vuelve a intentarlo y acepta el permiso.'); };
+  if (typeof _driveToken !== 'undefined' && _driveToken) { subir(); return; }
+  // Sin conexión con Drive: se pide el permiso y se sube en cuanto llega.
+  renta_conectarDrive();
+  var t0 = Date.now(), espera = setInterval(function() { if (_driveToken) { clearInterval(espera); subir(); } else if (Date.now() - t0 > 120000) { clearInterval(espera); avisar('No se ha conectado Google Drive. Vuelve a elegir el archivo para intentarlo de nuevo.'); } }, 700);
+  input.value = '';
+}
 function let_guardar() {
   if (bloqueaSiViewer('Apuntar una letra') || !_letEd) return;
+  if (_letEd.subiendo) { avisar('Espera a que termine de subirse el resguardo a Drive.'); return; }
   var f = let_formLeer();
   if (!(f.efectivo > 0)) { avisar('Pon el efectivo pagado.'); return; }
   if (!f.emision && !f.vencimiento) { avisar('Pon la fecha de emisión o la de vencimiento.'); return; }
@@ -23927,7 +23977,7 @@ function let_guardar() {
   var all = let_all(), ahora = new Date().toISOString(), l = _letEd.id ? all.filter(function(x) { return x && x.id === _letEd.id; })[0] : null;
   if (!l) { l = { id: 'let_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), clase: 'letra', creado: ahora }; all.push(l); }
   l.clase = 'letra'; l.plazo = f.plazo; l.tipo = f.tipo; l.subasta = f.subasta; l.emision = f.emision; l.vencimiento = f.vencimiento; l.efectivo = f.efectivo; l.nominal = f.nominal || '';
-  l.alVencer = f.alVencer; l.estado = f.estado || 'viva'; l.notas = f.notas; l.updatedAt = ahora;
+  l.alVencer = f.alVencer; l.estado = f.estado || 'viva'; l.notas = f.notas; l.docSus = _letEd.docSus || ''; l.docVen = _letEd.docVen || ''; l.updatedAt = ahora;
   if (_letEd.origen) { l.origen = _letEd.origen; var o = all.filter(function(x) { return x && x.id === _letEd.origen; })[0]; if (o) { o.estado = 'reinvertida'; o.alVencer = 'reinvertir'; o.reinvertidaEn = l.id; o.updatedAt = ahora; } }
   let_saveAll(all); prs_cerrarCapa(); _letEd = null; let_refrescar();
 }
@@ -24008,7 +24058,7 @@ function let_infDatos(anio, per) {
   var sus = [], ven = [], dev = [], viva = [], hoy = _fechaHoyLocal();
   L.forEach(function(l) {
     var c = let_calc(l, cfg), em = l.emision || (c.venc ? let_sumaMeses(c.venc, -(+l.plazo || 0)) : ''), est = let_estado(l);
-    var base = { id: l.id, plazo: l.plazo, tipo: parseFloat(l.tipo) || 0, subasta: l.subasta || '', emision: em, venc: c.venc, efectivo: c.efectivo, nominal: c.nominal, bruto: c.bruto, estimado: c.estimado };
+    var base = { id: l.id, docSus: l.docSus || '', docVen: l.docVen || '', plazo: l.plazo, tipo: parseFloat(l.tipo) || 0, subasta: l.subasta || '', emision: em, venc: c.venc, efectivo: c.efectivo, nominal: c.nominal, bruto: c.bruto, estimado: c.estimado };
     var origen = l.origen && porId[l.origen] ? porId[l.origen] : null;
     if (em && em >= R.d && em <= R.h) sus.push(Object.assign({}, base, { origen: origen ? 'Reinversión de la letra que vence el ' + rinf_fecha(let_venc(origen)) : 'Compra nueva' }));
     if (c.venc && c.venc >= R.d && c.venc <= R.h) {
@@ -24072,11 +24122,11 @@ function let_infPDF() {
     var cab = function() { hueco(12); doc.setFont('helvetica', 'bold'); doc.setFontSize(7.6); doc.setTextColor(70, 70, 70); var x = M; cols.forEach(function(c) { var ls = doc.splitTextToSize(c.t, c.w - 2); txt(ls, c.a === 'r' ? x + c.w - 1 : x + 1, y, c.a === 'r' ? { align: 'right' } : {}); x += c.w; }); var hc = Math.max.apply(null, cols.map(function(c) { return doc.splitTextToSize(c.t, c.w - 2).length; })); y += (hc - 1) * 3.2 + 1.5; doc.setDrawColor(150, 150, 150); doc.line(M, y, W - M, y); y += 4; };
     cab(); doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
     filas.forEach(function(f, i) {
-      var cel = cols.map(function(c) { var v = c.fmt ? c.fmt(f[c.k], f) : (f[c.k] == null ? '' : f[c.k]); return doc.splitTextToSize(String(v), c.w - 2); });
+      var cel = cols.map(function(c) { if (c.link) return ['']; var v = c.fmt ? c.fmt(f[c.k], f) : (f[c.k] == null ? '' : f[c.k]); return doc.splitTextToSize(String(v), c.w - 2); });
       var h = Math.max.apply(null, cel.map(function(l) { return l.length; })) * 3.5 + 1.2;
       if (y + h > H) { doc.addPage(); y = 16; cab(); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); }
       if (i % 2) { doc.setFillColor(243, 245, 249); doc.rect(M, y - 3.2, W - 2 * M, h, 'F'); }
-      var x = M; cols.forEach(function(c, ci) { txt(cel[ci], c.a === 'r' ? x + c.w - 1 : x + 1, y, c.a === 'r' ? { align: 'right' } : {}); x += c.w; }); y += h;
+      var x = M; cols.forEach(function(c, ci) { if (c.link) { if (f[c.k]) { doc.setTextColor(30, 90, 200); doc.textWithLink('Ver', x + 1, y, { url: f[c.k] }); doc.setTextColor(30, 30, 30); } else txt('—', x + 1, y); } else txt(cel[ci], c.a === 'r' ? x + c.w - 1 : x + 1, y, c.a === 'r' ? { align: 'right' } : {}); x += c.w; }); y += h;
     });
     if (total) { hueco(7); doc.setDrawColor(150, 150, 150); doc.line(M, y - 2.6, W - M, y - 2.6); doc.setFont('helvetica', 'bold'); var x2 = M; cols.forEach(function(c) { var v = total[c.k]; if (v != null) txt(String(v), c.a === 'r' ? x2 + c.w - 1 : x2 + 1, y + 1, c.a === 'r' ? { align: 'right' } : {}); x2 += c.w; }); y += 6; doc.setFont('helvetica', 'normal'); }
     y += 2;
@@ -24100,10 +24150,10 @@ function let_infPDF() {
     { c: 'Cartera viva: rendimiento devengado y no vencido a esa fecha', v: E(D.tot.vivaAc) }
   ]);
   titulo('1. COMPRAS Y REINVERSIONES (por fecha de emisión)');
-  if (D.sus.length) tabla([{ t: 'Subasta', w: 20, k: 'subasta', fmt: F }, { t: 'Emisión', w: 20, k: 'emision', fmt: F }, { t: 'Vencimiento', w: 22, k: 'venc', fmt: F }, { t: 'Plazo', w: 16, k: 'plazo', fmt: function(v) { return v + ' meses'; } }, { t: 'Tipo subasta', w: 18, a: 'r', k: 'tipo', fmt: P }, { t: 'Efectivo pagado', w: 26, a: 'r', k: 'efectivo', fmt: E }, { t: 'Nominal', w: 26, a: 'r', k: 'nominal', fmt: est }, { t: 'Origen del dinero', w: 70, k: 'origen' }], D.sus, { efectivo: E(D.tot.susEf), nominal: E(D.tot.susNom) });
+  if (D.sus.length) tabla([{ t: 'Subasta', w: 20, k: 'subasta', fmt: F }, { t: 'Emisión', w: 20, k: 'emision', fmt: F }, { t: 'Vencimiento', w: 22, k: 'venc', fmt: F }, { t: 'Plazo', w: 16, k: 'plazo', fmt: function(v) { return v + ' meses'; } }, { t: 'Tipo subasta', w: 18, a: 'r', k: 'tipo', fmt: P }, { t: 'Efectivo pagado', w: 26, a: 'r', k: 'efectivo', fmt: E }, { t: 'Nominal', w: 26, a: 'r', k: 'nominal', fmt: est }, { t: 'Origen del dinero', w: 62, k: 'origen' }, { t: 'Resguardo', w: 16, k: 'docSus', link: true }], D.sus, { efectivo: E(D.tot.susEf), nominal: E(D.tot.susNom) });
   else vacio('Sin compras ni reinversiones en el periodo.');
   titulo('2. VENCIMIENTOS (por fecha de vencimiento)');
-  if (D.ven.length) tabla([{ t: 'Vencimiento', w: 20, k: 'venc', fmt: F }, { t: 'Emisión', w: 19, k: 'emision', fmt: F }, { t: 'Plazo', w: 14, k: 'plazo', fmt: function(v) { return v + ' m'; } }, { t: 'Efectivo pagado', w: 23, a: 'r', k: 'efectivo', fmt: E }, { t: 'Nominal', w: 23, a: 'r', k: 'nominal', fmt: est }, { t: 'Rend. bruto', w: 20, a: 'r', k: 'bruto', fmt: est }, { t: 'Comisión', w: 16, a: 'r', k: 'comision', fmt: E }, { t: 'Retención', w: 16, a: 'r', k: 'retencion', fmt: E }, { t: 'Rend. neto', w: 20, a: 'r', k: 'neto', fmt: E }, { t: 'Destino', w: 60, k: 'destino' }], D.ven,
+  if (D.ven.length) tabla([{ t: 'Vencimiento', w: 20, k: 'venc', fmt: F }, { t: 'Emisión', w: 19, k: 'emision', fmt: F }, { t: 'Plazo', w: 14, k: 'plazo', fmt: function(v) { return v + ' m'; } }, { t: 'Efectivo pagado', w: 23, a: 'r', k: 'efectivo', fmt: E }, { t: 'Nominal', w: 23, a: 'r', k: 'nominal', fmt: est }, { t: 'Rend. bruto', w: 20, a: 'r', k: 'bruto', fmt: est }, { t: 'Comisión', w: 16, a: 'r', k: 'comision', fmt: E }, { t: 'Retención', w: 16, a: 'r', k: 'retencion', fmt: E }, { t: 'Rend. neto', w: 20, a: 'r', k: 'neto', fmt: E }, { t: 'Destino', w: 52, k: 'destino' }, { t: 'Resguardo', w: 16, k: 'docVen', link: true }], D.ven,
     { efectivo: E(D.tot.venEf), nominal: E(D.tot.venNom), bruto: E(D.tot.venBruto), comision: E(D.tot.venCom), retencion: E(D.tot.venRet), neto: E(D.tot.venNeto) });
   else vacio('Sin vencimientos en el periodo.');
   titulo('3. RENDIMIENTO DEVENGADO EN EL PERIODO');
@@ -24114,22 +24164,24 @@ function let_infPDF() {
   if (D.viva.length) tabla([{ t: 'Emisión', w: 22, k: 'emision', fmt: F }, { t: 'Vencimiento', w: 22, k: 'venc', fmt: F }, { t: 'Plazo', w: 16, k: 'plazo', fmt: function(v) { return v + ' meses'; } }, { t: 'Tipo subasta', w: 18, a: 'r', k: 'tipo', fmt: P }, { t: 'Efectivo pagado', w: 26, a: 'r', k: 'efectivo', fmt: E }, { t: 'Nominal a cobrar', w: 26, a: 'r', k: 'nominal', fmt: est }, { t: 'Devengado acumulado', w: 28, a: 'r', k: 'acumulado', fmt: E }], D.viva, { efectivo: E(D.tot.vivaEf), nominal: E(D.tot.vivaNom), acumulado: E(D.tot.vivaAc) });
   else vacio('Sin letras vivas al cierre del periodo.');
   if (D.hayEstimados) nota('* Importe estimado (efectivo × tipo × meses / 12): falta el nominal del resguardo del Banco de España.');
+  var _sinDoc = D.sus.filter(function(x) { return !x.docSus; }).length + D.ven.filter(function(x) { return !x.docVen && /Reinvertida|Cobrada/.test(x.destino); }).length;
+  if (_sinDoc) nota('Faltan ' + _sinDoc + ' resguardo' + (_sinDoc === 1 ? '' : 's') + ' del Banco de España por adjuntar en GestInmo.');
   nota('Las Letras del Tesoro en cuenta directa del Banco de España no llevan retención. La comisión del Banco de España (' + String(D.cfg.comPm).replace('.', ',') + ' ‰, mín. ' + E(D.cfg.comMin) + ', máx. ' + E(D.cfg.comMax) + ') solo se cobra al transferir el importe a la cuenta; la reinversión no la genera. Los resguardos del Banco de España son el justificante de cada operación.');
   var blob = doc.output('blob'); rinf_entregar(blob, let_infNombre(D, 'pdf'), 'application/pdf');
 }
 function let_infExcel() {
   rinf_cargarXLSX(function() {
     var D = let_infDatos(_letInf.anio, _letInf.per), X = window.XLSX, wb = X.utils.book_new();
-    var hoja = function(nombre, filas, anchos) { var ws = X.utils.aoa_to_sheet(filas); ws['!cols'] = anchos.map(function(w) { return { wch: w }; }); Object.keys(ws).forEach(function(k) { if (k[0] !== '!' && ws[k] && ws[k].t === 'n' && !Number.isInteger(ws[k].v)) ws[k].z = '#,##0.00'; else if (k[0] !== '!' && ws[k] && ws[k].t === 'n' && Math.abs(ws[k].v) >= 1000) ws[k].z = '#,##0'; }); X.utils.book_append_sheet(wb, ws, nombre); };
+    var hoja = function(nombre, filas, anchos, colLink) { var ws = X.utils.aoa_to_sheet(filas); if (colLink != null) for (var r = 1; r < filas.length; r++) { var u = filas[r][colLink]; if (u && /^https?:/.test(u)) ws[X.utils.encode_cell({ r: r, c: colLink })] = { t: 's', v: 'Ver resguardo', l: { Target: u } }; } ws['!cols'] = anchos.map(function(w) { return { wch: w }; }); Object.keys(ws).forEach(function(k) { if (k[0] !== '!' && ws[k] && ws[k].t === 'n' && !Number.isInteger(ws[k].v)) ws[k].z = '#,##0.00'; else if (k[0] !== '!' && ws[k] && ws[k].t === 'n' && Math.abs(ws[k].v) >= 1000) ws[k].z = '#,##0'; }); X.utils.book_append_sheet(wb, ws, nombre); };
     var F = function(v) { return rinf_fecha(v); }, n = function(v) { return let_n(v); };
     hoja('Resumen', [['Letras del Tesoro · Patrimer Levante, S.L.', ''], ['Periodo', F(D.R.d) + ' a ' + F(D.R.h)], ['', ''], ['Concepto', 'Importe (€)'],
       ['Compras y reinversiones (efectivo pagado)', n(D.tot.susEf)], ['Vencimientos: nominal amortizado', n(D.tot.venNom)], ['Rendimiento bruto de las letras vencidas', n(D.tot.venBruto)],
       ['Comisiones del Banco de España', n(D.tot.venCom)], ['Retenciones', n(D.tot.venRet)], ['Rendimiento neto de las letras vencidas', n(D.tot.venNeto)], ['Ingresado en cuenta por cobros', n(D.tot.venEntra)],
       ['Rendimiento devengado en el periodo', n(D.tot.dev)], ['Cartera viva al cierre: efectivo pagado', n(D.tot.vivaEf)], ['Cartera viva: devengado y no vencido', n(D.tot.vivaAc)],
       ['', ''], ['Notas', D.hayEstimados ? 'Hay importes estimados (falta el nominal del resguardo)' : 'Sin importes estimados']], [52, 22]);
-    hoja('Compras', [['Subasta', 'Emisión', 'Vencimiento', 'Plazo (meses)', 'Tipo subasta (%)', 'Efectivo pagado', 'Nominal', 'Estimado', 'Origen del dinero']].concat(D.sus.map(function(x) { return [F(x.subasta), F(x.emision), F(x.venc), +x.plazo, x.tipo, n(x.efectivo), n(x.nominal), x.estimado ? 'Sí' : '', x.origen]; })).concat([['TOTAL', '', '', '', '', n(D.tot.susEf), n(D.tot.susNom), '', '']]), [11, 11, 12, 12, 15, 15, 15, 9, 44]);
-    hoja('Vencimientos', [['Vencimiento', 'Emisión', 'Plazo (meses)', 'Efectivo pagado', 'Nominal', 'Rend. bruto', 'Comisión', 'Retención', 'Rend. neto', 'Ingresado en cuenta', 'Estimado', 'Destino']].concat(D.ven.map(function(x) { return [F(x.venc), F(x.emision), +x.plazo, n(x.efectivo), n(x.nominal), n(x.bruto), n(x.comision), n(x.retencion), n(x.neto), n(x.entra), x.estimado ? 'Sí' : '', x.destino]; }))
-      .concat([['TOTAL', '', '', n(D.tot.venEf), n(D.tot.venNom), n(D.tot.venBruto), n(D.tot.venCom), n(D.tot.venRet), n(D.tot.venNeto), n(D.tot.venEntra), '', '']]), [12, 11, 12, 15, 15, 13, 11, 11, 13, 17, 9, 44]);
+    hoja('Compras', [['Subasta', 'Emisión', 'Vencimiento', 'Plazo (meses)', 'Tipo subasta (%)', 'Efectivo pagado', 'Nominal', 'Estimado', 'Origen del dinero', 'Resguardo']].concat(D.sus.map(function(x) { return [F(x.subasta), F(x.emision), F(x.venc), +x.plazo, x.tipo, n(x.efectivo), n(x.nominal), x.estimado ? 'Sí' : '', x.origen, x.docSus || '']; })).concat([['TOTAL', '', '', '', '', n(D.tot.susEf), n(D.tot.susNom), '', '', '']]), [11, 11, 12, 12, 15, 15, 15, 9, 44, 15], 9);
+    hoja('Vencimientos', [['Vencimiento', 'Emisión', 'Plazo (meses)', 'Efectivo pagado', 'Nominal', 'Rend. bruto', 'Comisión', 'Retención', 'Rend. neto', 'Ingresado en cuenta', 'Estimado', 'Destino', 'Resguardo']].concat(D.ven.map(function(x) { return [F(x.venc), F(x.emision), +x.plazo, n(x.efectivo), n(x.nominal), n(x.bruto), n(x.comision), n(x.retencion), n(x.neto), n(x.entra), x.estimado ? 'Sí' : '', x.destino, x.docVen || '']; }))
+      .concat([['TOTAL', '', '', n(D.tot.venEf), n(D.tot.venNom), n(D.tot.venBruto), n(D.tot.venCom), n(D.tot.venRet), n(D.tot.venNeto), n(D.tot.venEntra), '', '', '']]), [12, 11, 12, 15, 15, 13, 11, 11, 13, 17, 9, 44, 15], 12);
     hoja('Devengo', [['Emisión', 'Vencimiento', 'Plazo (meses)', 'Efectivo pagado', 'Rend. bruto total', 'Días en el periodo', 'Días totales', 'Devengado en el periodo']].concat(D.dev.map(function(x) { return [F(x.emision), F(x.venc), +x.plazo, n(x.efectivo), n(x.bruto), x.diasPer, x.diasTot, n(x.devengado)]; })).concat([['TOTAL', '', '', '', '', '', '', n(D.tot.dev)]]), [11, 12, 12, 15, 16, 16, 12, 22]);
     hoja('Cartera viva', [['Emisión', 'Vencimiento', 'Plazo (meses)', 'Tipo subasta (%)', 'Efectivo pagado', 'Nominal a cobrar', 'Devengado acumulado']].concat(D.viva.map(function(x) { return [F(x.emision), F(x.venc), +x.plazo, x.tipo, n(x.efectivo), n(x.nominal), n(x.acumulado)]; })).concat([['TOTAL', '', '', '', n(D.tot.vivaEf), n(D.tot.vivaNom), n(D.tot.vivaAc)]]), [11, 12, 12, 15, 15, 16, 20]);
     var out = X.write(wb, { bookType: 'xlsx', type: 'array' });
