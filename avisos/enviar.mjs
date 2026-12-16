@@ -48,6 +48,29 @@ if (modo === 'prueba') {
     id: x.id, title: x.title || 'GestInmo', body: x.body || '', tag: x.id, nav: x.nav || null,
     url: './gestinmo.html' + (x.nav ? '?av=' + encodeURIComponent(JSON.stringify(x.nav)) : '')
   }));
+  // 16/12/2026 · Avisos 21 y 22, calculados aquí con el registro de actividad (nacen en el móvil de Mercedes):
+  // 21 · posible fallo de protección: uno por caso, a la mañana siguiente (o en cuanto se vea, hasta 3 días)
+  // 22 · accesos de Mercedes del día anterior (+ intentos bloqueados), un aviso por día
+  try {
+    const reg = (await leerValor('app_registro_actividad')) || [];
+    const diaMad = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
+    const horaMad = (iso) => new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
+    const ayer = sumaDias(hoy, -1);
+    const extra = [];
+    for (const e of (Array.isArray(reg) ? reg : [])) {
+      if (!e || e.tipo !== 'posible_fuga' || !e.ts) continue;
+      const d = diaMad(e.ts); if (d < desde || d >= hoy) continue;
+      extra.push({ id: 'fuga:' + (e.id || e.ts), title: '🚨 Seguridad', body: 'Posible fallo de protección: se guardó un cambio en modo Visualización (' + d.slice(8, 10) + '/' + d.slice(5, 7) + '). Revísalo.', nav: { accion: 'registro' } });
+    }
+    const delDia = (Array.isArray(reg) ? reg : []).filter(e => e && e.ts && diaMad(e.ts) === ayer);
+    const acc = delDia.filter(e => e.tipo === 'acceso').sort((a, b) => String(a.ts).localeCompare(String(b.ts)));
+    const blq = delDia.filter(e => e.tipo === 'bloqueado').length;
+    if (acc.length) {
+      const quien = acc[acc.length - 1].usuario || 'Mercedes';
+      extra.push({ id: 'acc:' + ayer, title: '👤 Accesos', body: quien + ' entró ayer ' + acc.length + (acc.length === 1 ? ' vez' : ' veces') + ' (la última a las ' + horaMad(acc[acc.length - 1].ts) + ')' + (blq ? ' · ' + blq + (blq === 1 ? ' intento bloqueado' : ' intentos bloqueados') : '') + '.', nav: { accion: 'registro' } });
+    }
+    for (const x of extra) if (!enviados[x.id]) mensajes.push(Object.assign(x, { tag: x.id, url: './gestinmo.html?av=' + encodeURIComponent(JSON.stringify(x.nav)) }));
+  } catch (e) { console.log('No se pudo leer el registro de actividad'); }
   console.log('Avisos para hoy: ' + mensajes.length + (prog.gen ? ' · lista calculada hace ' + Math.floor((Date.now() - Date.parse(prog.gen)) / 86400000) + ' día(s)' : ' · sin lista'));
 }
 if (!mensajes.length) { await guardarEstado(); process.exit(0); }

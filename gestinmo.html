@@ -8436,7 +8436,7 @@ function exportarDatos(){
 }
 
 // ─── COPIA AUTOMÁTICA EN GOOGLE DRIVE (12/10/2026, 261012_04 — pedido por Patry) ───
-// Cada 14 días se guarda una copia completa (el mismo archivo que "Guardar copia")
+// Una vez al mes, el día 15 (antes cada 14 días; cambiado el 16/12/2026), se guarda una copia completa (el mismo archivo que "Guardar copia")
 // en la carpeta "GestInmo copias" de Google Drive; se conservan las 8 últimas y
 // las más antiguas se borran solas. Como la app no tiene servidor, la copia se
 // hace al abrir la app (solo Patricio, y solo cuando ya ha leído la nube): si
@@ -8457,10 +8457,18 @@ function bkd_diasDesdeUltima() {
   var t = Date.parse(u); if (isNaN(t)) return null;
   return Math.floor((Date.now() - t) / 86400000);
 }
+// 16/12/2026 (Patry): la copia en Drive pasa a ser MENSUAL, el día 15 (antes cada 14 días).
+// Toca si la última copia es anterior al día 15 más reciente (el de este mes o, si aún no ha llegado, el del anterior).
+function bkd_ultimaFecha() {
+  var d = bkd_diasDesdeUltima(); if (d === null) return '';
+  var u = localStorage.getItem(BKD_KEY), u2 = localStorage.getItem('app:bkd_local'); if (u2 && (!u || Date.parse(u2) > Date.parse(u))) u = u2;
+  var x = new Date(Date.parse(u)); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
+}
+function bkd_umbral() { var h = _fechaHoyLocal(), q = h.slice(0, 8) + '15'; if (h < q) { var y = +h.slice(0, 4), m = +h.slice(5, 7) - 1; if (m < 1) { m = 12; y--; } q = y + '-' + String(m).padStart(2, '0') + '-15'; } return q; }
 function bkd_toca() {
   try { if (typeof getRol === 'function' && getRol() !== 'admin') return false; } catch (e) { return false; }
-  var d = bkd_diasDesdeUltima();
-  return d === null || d >= BKD_DIAS;
+  var u = bkd_ultimaFecha();
+  return !u || u < bkd_umbral();
 }
 function bkd_hacerCopia(cb) {
   cb = cb || function() {};
@@ -8595,9 +8603,10 @@ function bkd_gestionar() {
   var hacer = function() {
     // 03/12/2026: si en Drive ya hay una copia de menos de 14 días, no se repite: solo se corrige la fecha
     bkd_fechaUltimaEnDrive(function(f) {
-      if (f && (Date.now() - Date.parse(f)) < BKD_DIAS * 86400000) {
+      var _fl = ''; if (f) { var _xf = new Date(Date.parse(f)); _fl = _xf.getFullYear() + '-' + String(_xf.getMonth() + 1).padStart(2, '0') + '-' + String(_xf.getDate()).padStart(2, '0'); }
+      if (f && _fl >= bkd_umbral()) { // 16/12/2026: ya hay copia de este periodo (desde el último día 15)
         localStorage.setItem('app:bkd_local', f); var _u = localStorage.getItem(BKD_KEY); if (!_u || Date.parse(f) > Date.parse(_u)) localStorage.setItem(BKD_KEY, f);
-        var _d = new Date(f); avisar('✅ Ya tienes una copia en Drive del ' + _d.getDate() + '/' + (_d.getMonth() + 1) + '/' + _d.getFullYear() + '. No hace falta otra hasta dentro de ' + Math.max(1, BKD_DIAS - Math.floor((Date.now() - _d.getTime()) / 86400000)) + ' días.');
+        var _d = new Date(f); avisar('✅ Ya tienes una copia en Drive del ' + _d.getDate() + '/' + (_d.getMonth() + 1) + '/' + _d.getFullYear() + '. La siguiente toca el día 15 del mes que viene.');
         try { if (typeof pend_render === 'function') pend_render(); } catch (e) {}
         return;
       }
@@ -24435,6 +24444,95 @@ function renta_limiteGuardar() {
   var m = renta_resLoad(), Y = String(renta_anio); m[Y] = Object.assign({}, m[Y] || {}, { limiteDomic: f, updatedAt: new Date().toISOString() });
   localStorage.setItem('renta:resultado', JSON.stringify(m)); prs_cerrarCapa(); renta_resReal_render(); try { avm_programar(); } catch (e) {}
 }
+// ── Parte 3 de los avisos del móvil (16/12/2026) ─────────────────────────
+// (Los avisos 21 y 22 —fallo de protección y accesos de Mercedes— los calcula
+// GitHub directamente con el registro de actividad, porque nacen en el móvil de
+// Mercedes y Patricio puede no abrir la app ese día. Ver avisos/enviar.mjs.)
+function avm_meses(hoy, fin) { var out = [], p = hoy.split('-'), y = +p[0], m = +p[1]; for (var i = 0; i < 4; i++) { var ym = y + '-' + String(m).padStart(2, '0'); if (ym + '-01' <= fin) out.push(ym); m++; if (m > 12) { m = 1; y++; } } return out; }
+function avm_mesAnt(ym) { var p = ym.split('-'), y = +p[0], m = +p[1] - 1; if (m < 1) { m = 12; y--; } return y + '-' + String(m).padStart(2, '0'); }
+function avm_nomMes(ym) { return (RENTA_MESES_NOMBRE[parseInt(ym.slice(5, 7), 10) - 1] || '').toLowerCase(); }
+function avm_lista(a) { return a.length <= 1 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1]; }
+// 14 · Facturación de Patrimer: un solo aviso el día 10 si falta la del mes
+AVM_GEN.push(function facturacion(hoy, fin) {
+  var out = [], hist = JSON.parse(localStorage.getItem('facturacion:historico:patrimer') || '[]') || [], fac = JSON.parse(localStorage.getItem('facturacion:facturas') || '[]') || [];
+  if (!hist.length) return out; // aún no ha llegado de la nube: no se avisa en falso
+  avm_meses(hoy, fin).forEach(function(ym) {
+    var f = ym + '-10'; if (f < hoy || f > fin) return;
+    var hay = hist.some(function(h) { return h && !h.deleted && h.mes === ym && (parseFloat(h.importe) || 0) > 0; }) || fac.some(function(x) { return x && !x.deleted && x.mes === ym; });
+    if (!hay) out.push({ id: 'fac:' + ym, fecha: f, title: '🧾 Facturación', body: 'Falta meter la facturación de ' + avm_nomMes(ym) + ' de Patrimer (Facturación → Histórico).', nav: { accion: 'facturacion_mes', empresa: 'patrimer', mes: ym } });
+  });
+  return out;
+});
+// 15 · Cobros de alquiler de los pisos de Patricio: el día de inicio del contrato + 7, piso a piso
+// (los inquilinos pagan en los 5 días desde el día de inicio; +2 de margen). Agrupado por día.
+AVM_GEN.push(function cobrosAlquiler(hoy, fin) {
+  var out = [], grupos = {};
+  if (typeof alqmen_inmActivos !== 'function') return out;
+  var regs = inm_alqMenLoad(), cons = JSON.parse(localStorage.getItem('contratos:lista') || '[]') || [];
+  alqmen_inmActivos().forEach(function(x) {
+    var c = cons.filter(function(k) { return k && !k.deleted && k.estado === 'activo' && k.ref === x.inm.ref && k.inicio; })[0];
+    if (!c) return;
+    var dia = parseInt(String(c.inicio).slice(8, 10), 10); if (!dia) return;
+    avm_meses(avm_suma(hoy, -40), fin).forEach(function(ym) {
+      var ult = new Date(+ym.slice(0, 4), +ym.slice(5, 7), 0).getDate();
+      var base = ym + '-' + String(Math.min(dia, ult)).padStart(2, '0'), f = avm_suma(base, 7), limite = avm_suma(base, 5);
+      if (f < hoy || f > fin || (c.fin && base > String(c.fin).slice(0, 10))) return;
+      if (regs.some(function(r) { return inm_recEs(r, x.idx) && r.mes === ym; })) return;
+      (grupos[f] = grupos[f] || []).push({ ref: x.inm.ref || 'piso', ym: ym, lim: limite });
+    });
+  });
+  Object.keys(grupos).forEach(function(f) {
+    var L = grupos[f], ym = L[0].ym;
+    var body = L.length === 1 ? 'Falta el cobro de ' + avm_nomMes(ym) + ' de ' + L[0].ref + ' (plazo hasta el ' + parseInt(L[0].lim.slice(8, 10), 10) + ').'
+      : 'Faltan los cobros de ' + avm_nomMes(ym) + ' de ' + avm_lista(L.map(function(z) { return z.ref; })) + '.';
+    out.push({ id: 'cob:' + f + ':' + L.map(function(z) { return z.ref; }).sort().join(','), fecha: f, title: '📋 Alquileres', body: body, nav: { accion: 'renta_datos', empresa: 'patricio' } });
+  });
+  return out;
+});
+// 16–18 · Datos de la Renta del mes (nómina del mes anterior, intereses del día 1, Saveback del mes anterior): día 5, un solo aviso
+AVM_GEN.push(function datosRenta(hoy, fin) {
+  var out = [];
+  avm_meses(hoy, fin).forEach(function(ym) {
+    var f = ym + '-05'; if (f < hoy || f > fin) return;
+    var ant = avm_mesAnt(ym), falta = [], navs = [];
+    try { var noms = JSON.parse(localStorage.getItem('renta:nominas:' + ant.slice(0, 4)) || '[]'); var nomAnt = RENTA_MESES_NOMBRE[parseInt(ant.slice(5, 7), 10) - 1];
+      if (!noms.some(function(n) { return n && n.mes === nomAnt; })) { falta.push('la nómina de ' + avm_nomMes(ant)); navs.push({ accion: 'renta_datos', empresa: 'patricio' }); } } catch (e) {}
+    try { if (typeof rint_loadTodo === 'function' && !rint_loadTodo().some(function(x) { return x && !x.deleted && x.mes === ym; })) { falta.push('los intereses del 1 de ' + avm_nomMes(ym)); navs.push({ accion: 'intereses', empresa: 'patricio' }); } } catch (e) {}
+    try { (JSON.parse(localStorage.getItem('fin:fondos:patricio') || '[]') || []).forEach(function(fS) {
+      if (!fS || fS.deleted || !fS.saveActivo || (fS.saveHist || []).some(function(h) { return h && h.mes === ant; })) return;
+      falta.push('el Saveback de ' + avm_nomMes(ant)); navs.push({ accion: 'saveback', empresa: 'patricio', fondoId: fS.id, mes: ant });
+    }); } catch (e) {}
+    if (falta.length) out.push({ id: 'rdat:' + ym + ':' + falta.length, fecha: f, title: '🧾 Renta · datos del mes', body: (falta.length === 1 ? 'Falta ' : 'Faltan ') + avm_lista(falta) + '.', nav: navs.length === 1 ? navs[0] : { accion: 'renta_datos', empresa: 'patricio' } });
+  });
+  return out;
+});
+// 19 · Foto del día 1 (cierre del mes): el día 1 y recordatorio el día 3 si sigue sin hacer
+AVM_GEN.push(function fotoMes(hoy, fin) {
+  var out = [];
+  avm_meses(hoy, fin).forEach(function(ym) {
+    var faltan = [{ k: 'patrimer', n: 'Patrimer' }, { k: 'patricio', n: 'Patricio' }].filter(function(e) {
+      var l = []; try { l = JSON.parse(localStorage.getItem('fin:patrimonio_historico:' + e.k) || '[]') || []; } catch (x) {}
+      return !l.some(function(r) { return r && r.id === ym; });
+    });
+    if (!faltan.length) return;
+    var quien = avm_lista(faltan.map(function(e) { return e.n; })), nav = { accion: 'patrimonio_snapshot', empresa: faltan[0].k };
+    [[ym + '-01', 'Toca la foto del 1 de ' + avm_nomMes(ym) + ': actualiza saldos y fondos de ' + quien + '.'], [ym + '-03', 'Sigue pendiente la foto del 1 de ' + avm_nomMes(ym) + ' de ' + quien + '.']].forEach(function(z, n) {
+      if (z[0] >= hoy && z[0] <= fin) out.push({ id: 'foto:' + ym + ':' + n, fecha: z[0], title: '📸 Cierre del mes', body: z[1], nav: nav });
+    });
+  });
+  return out;
+});
+// 20 · Copia en Drive (ahora mensual, el día 15): aviso el 15 si ese mes no hay copia y recordatorio el 18
+AVM_GEN.push(function copiaDrive(hoy, fin) {
+  var out = [], ult = bkd_ultimaFecha();
+  avm_meses(hoy, fin).forEach(function(ym) {
+    var q = ym + '-15'; if (ult && ult >= q) return; // ya hecha este mes
+    [[q, 'Toca la copia de seguridad del mes en Drive. Abre la app para guardarla.'], [ym + '-18', 'Sigue pendiente la copia de seguridad de ' + avm_nomMes(ym) + ' en Drive.']].forEach(function(z, n) {
+      if (z[0] >= hoy && z[0] <= fin) out.push({ id: 'bkd:' + ym + ':' + n, fecha: z[0], title: '☁️ Copia de seguridad', body: z[1], nav: { accion: 'copia_drive' } });
+    });
+  });
+  return out;
+});
 // Vigilancia: si GitHub lleva más de 2 días sin ejecutarse (p. ej. porque desactivó la tarea
 // programada) o si este móvil ha dejado de aceptar avisos, sale arriba en Pendientes.
 function avm_avisoEstado() {
@@ -28249,7 +28347,7 @@ function pend_calcular() {
   try {
     if (typeof bkd_toca === 'function' && bkd_toca() && window._ultimaReconciliacion && !_bkdEnCurso) {
       var _dBk = bkd_diasDesdeUltima();
-      items.push({ icon: '☁️', t: 'Toca guardar la copia de seguridad en Drive', s: (_dBk === null ? 'Aún no se ha hecho ninguna' : 'La última fue hace ' + _dBk + ' días') + ' · se hace cada 2 semanas', accion: 'copia_drive' });
+      items.push({ icon: '☁️', t: 'Toca guardar la copia de seguridad en Drive', s: (_dBk === null ? 'Aún no se ha hecho ninguna' : 'La última fue hace ' + _dBk + ' días') + ' · se hace una vez al mes, el día 15', accion: 'copia_drive' });
     }
   } catch (e) {}
   try {
