@@ -1,14 +1,27 @@
 # 04/12/2026 (Patry): avisos de GestInmo al móvil.
-# De momento solo la PRUEBA: se lanza a mano (botón "Run workflow") o al
-# cambiar el archivo avisos/prueba.txt.
+# 16/12/2026: aviso DIARIO a las 7:00 de España. GitHub trabaja en hora UTC,
+# así que se lanza a las 5:00 y a las 6:00 UTC y el programa solo envía en la
+# ejecución que cae a partir de las 7:00 españolas (vale en invierno y verano).
+# La PRUEBA se sigue lanzando al cambiar avisos/prueba.txt o a mano.
 name: Avisos GestInmo
 on:
+  schedule:
+    - cron: '0 5 * * *'
+    - cron: '0 6 * * *'
   workflow_dispatch:
+    inputs:
+      modo:
+        description: 'prueba o diario'
+        required: false
+        default: 'prueba'
   push:
     paths:
       - 'avisos/prueba.txt'
 permissions:
   contents: read
+concurrency:
+  group: avisos
+  cancel-in-progress: false
 jobs:
   avisar:
     runs-on: ubuntu-latest
@@ -20,8 +33,9 @@ jobs:
       - name: Instalar
         working-directory: avisos
         run: npm install --no-audit --no-fund --silent
-      - name: Enviar aviso de prueba
+      - name: Enviar avisos
         working-directory: avisos
         env:
           FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
-        run: node enviar.mjs prueba
+          MODO: ${{ github.event_name == 'schedule' && 'diario' || (github.event.inputs.modo || 'prueba') }}
+        run: node enviar.mjs "$MODO"

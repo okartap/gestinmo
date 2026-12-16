@@ -102,16 +102,21 @@ self.addEventListener('push', function (event) {
     icon: './icon-192.png',
     badge: './icon-192.png',
     tag: d.tag || undefined,
-    data: { url: d.url || './gestinmo.html' }
+    data: { url: d.url || './gestinmo.html', nav: d.nav || null }
   }));
 });
 
 self.addEventListener('notificationclick', function (event) {
   event.notification.close();
-  var url = (event.notification.data && event.notification.data.url) || './gestinmo.html';
+  var d = event.notification.data || {};
+  var url = d.url || './gestinmo.html';
+  // 16/12/2026: tocar el aviso hace de "Gestionar". Si la app ya está abierta se le pasa
+  // el aviso por mensaje; si no, se abre con ?av=… y la app lo ejecuta tras el PIN.
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (lista) {
-      for (var i = 0; i < lista.length; i++) { if ('focus' in lista[i]) return lista[i].focus(); }
+      for (var i = 0; i < lista.length; i++) {
+        if ('focus' in lista[i]) { if (d.nav) lista[i].postMessage({ tipo: 'gestinmo-aviso', nav: d.nav }); return lista[i].focus(); }
+      }
       return self.clients.openWindow(url);
     })
   );

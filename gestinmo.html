@@ -2110,6 +2110,7 @@ const DATA_KEYS = [
   'fin:tesoreria_manual', // 11/11/2026: cobros y pagos previstos apuntados a mano (tesorería)
   'fin:objetivo_patrimonio', // 11/11/2026: objetivo de patrimonio (Patricio y Patrimer)
   'app:push_subs', // 04/12/2026: avisos en el móvil (suscripción de cada aparato)
+  'app:avisos_prog', // 16/12/2026: avisos del móvil programados (los calcula la app, los envía GitHub a las 7:00)
   'inmuebles:incidencias', 'contratos:actas', // 11/11/2026: incidencias por piso y actas de entrada/salida
   'inmuebles:seguros_mediador', // 03/12/2026: mediadora de seguros común (nombre y WhatsApp)
   'patricio:emergencia', // 12/11/2026: "Si me pasa algo"
@@ -24188,6 +24189,123 @@ function let_infExcel() {
     rinf_entregar(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), let_infNombre(D, 'xlsx'), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   });
 }
+// ═══════════════════════════════════════════════════════════════════════
+// 16/12/2026 (Patry): AVISOS EN EL MÓVIL (lista decidida uno a uno con Patry;
+// ver claude/decision_16_12_avisos_movil.md del proyecto).
+// Cómo funciona: cada vez que Patricio abre la app (y la nube ya está leída),
+// la app calcula los avisos con fecha de los próximos 60 días y los guarda en
+// 'app:avisos_prog' (se sincroniza con la nube; nunca va en el código). Cada
+// mañana GitHub (avisos/enviar.mjs) manda a las 7:00 los que tocan ese día y
+// apunta cuáles mandó para no repetirlos. Los que dependen de algo pendiente
+// (un dividendo sin apuntar…) solo se programan si aún falta en ese momento;
+// al apuntarlo y volver a abrir la app, desaparecen.
+// Tocar el aviso abre la app y ejecuta su "Gestionar" (avm_abrir).
+// Solo Patricio (admin) genera y recibe avisos; Mercedes no.
+// ═══════════════════════════════════════════════════════════════════════
+var AVM_KEY = 'app:avisos_prog', AVM_DIAS = 60;
+function avm_suma(iso, n) { var p = String(iso).split('-'), d = new Date(+p[0], +p[1] - 1, +p[2] + n, 12); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function avm_eur(v) { return fmtGlobal(Math.round(v)) + ' €'; }
+function avm_eur2(v) { return fmtGlobal((Math.round(v * 100) / 100).toFixed(2)) + ' €'; }
+// Cada generador devuelve [{ id, fecha, title, body, nav }]. "id" es único y estable
+// (si cambia el texto o la fecha cambia el id, y se manda de nuevo solo si es otro día).
+var AVM_GEN = [];
+// ── 1 · Letras del Tesoro: 30 días, 7 días y el día del vencimiento
+AVM_GEN.push(function letras(hoy, fin) {
+  var out = [];
+  if (typeof let_letras !== 'function') return out;
+  var cfg = let_cfg();
+  let_letras().forEach(function(l) {
+    if (let_estado(l) !== 'viva') return;
+    var c = let_calc(l, cfg); if (!c.venc) return;
+    [30, 7, 0].forEach(function(d) {
+      var f = avm_suma(c.venc, -d); if (f < hoy || f > fin) return;
+      var cuando = d === 0 ? 'Hoy vence' : 'En ' + d + ' días vence';
+      var que = l.alVencer === 'cobrar' ? 'Se cobra: comisión ' + avm_eur2(c.comision) + ', entran ' + avm_eur2(c.entra) + '.'
+        : l.alVencer === 'reinvertir' ? 'Se reinvierte, sin comisión.'
+        : '¿Reinviertes o cobras? Si cobras, comisión ' + avm_eur2(let_comision(c.nominal, cfg)) + '.';
+      out.push({ id: 'let:' + l.id + ':' + d, fecha: f, title: '🏛️ Letra del Tesoro', body: cuando + ' la letra a ' + l.plazo + ' meses (' + avm_eur(c.nominal) + '). ' + que, nav: { accion: 'letra', empresa: 'patrimer' } });
+    });
+  });
+  return out;
+});
+// ── 2 y 3 · Dividendos: 7 días antes y el día; "sin apuntar" una vez, al día siguiente
+AVM_GEN.push(function dividendos(hoy, fin) {
+  var out = [];
+  if (typeof divcal_datos !== 'function') return out;
+  ['patrimer', 'patricio', 'industrias'].forEach(function(emp) {
+    var D = null, ops = [];
+    try { window._finEmpForzada = emp; D = divcal_datos(3); ops = fin_visibles('fin:acciones') || []; } catch (e) { D = null; } finally { window._finEmpForzada = null; }
+    if (!D || !D.ev) return;
+    var nomEmp = { patrimer: 'Patrimer', patricio: 'Patricio', industrias: 'Industrias' }[emp];
+    D.ev.forEach(function(e) {
+      if (!e || !e.fecha || e.estado === 'cobrado') return;
+      var tE = Date.parse(e.fecha);
+      var apuntado = ops.some(function(o) { return o && !o.deleted && o.ticker === e.ticker && o.tipo === (e.scrip ? 'scrip' : 'dividendo') && Math.abs(Date.parse(o.fecha) - tE) <= 45 * 86400000; });
+      if (apuntado) return;
+      var nom = ((typeof FIN_NOMBRES !== 'undefined' && FIN_NOMBRES[e.ticker]) || e.ticker) + (e.scrip ? ' (scrip)' : '');
+      var conf = e.estado === 'confirmado' || !!e.ajustado || !!e.manual; // ajustado o añadido a mano = ya tiene fecha e importe
+      var pe = (D.porEmp || []).filter(function(x) { return x.ticker === e.ticker; })[0];
+      var det = (!e.scrip && pe && pe.acciones > 0) ? fmtGlobal(Math.round(pe.acciones)) + ' acc. × ' + fmtGlobal((e.importe / pe.acciones).toFixed(2)) + ' € = ' : '';
+      var cifra = det + '~' + avm_eur2(e.importe) + ' brutos';
+      var nav = { accion: 'dividendo', empresa: emp, divId: e.id || '', divTicker: e.ticker, divFecha: e.fecha, divImporte: e.importe, divScrip: !!e.scrip, divAcc: e.acciones || 0 };
+      var f7 = avm_suma(e.fecha, -7), f1 = avm_suma(e.fecha, 1);
+      if (f7 >= hoy && f7 <= fin) out.push({ id: 'div:' + emp + ':' + e.ticker + ':' + e.fecha + ':7' + (conf ? 'c' : 'p'), fecha: f7, title: '💶 Dividendo',
+        body: conf ? 'En 7 días se cobra el dividendo de ' + nom + ' (' + nomEmp + '). ' + cifra + '.' : 'En 7 días toca el dividendo de ' + nom + ' (' + nomEmp + '), aún sin confirmar. Busca la fecha y el importe y confírmalo.', nav: nav });
+      if (e.fecha >= hoy && e.fecha <= fin) out.push({ id: 'div:' + emp + ':' + e.ticker + ':' + e.fecha + ':0', fecha: e.fecha, title: '💶 Dividendo', body: 'Hoy se cobra el dividendo de ' + nom + ' (' + nomEmp + '). ' + cifra + '.', nav: nav });
+      if (f1 >= hoy && f1 <= fin) out.push({ id: 'div:' + emp + ':' + e.ticker + ':' + e.fecha + ':s', fecha: f1, title: '💶 Dividendo sin apuntar', body: 'Dividendo de ' + nom + ' (' + nomEmp + ') sin apuntar (era el ' + divcal_fechaCorta(e.fecha) + '). ' + cifra + '.', nav: nav });
+    });
+  });
+  return out;
+});
+function avm_calcular() {
+  var hoy = _fechaHoyLocal(), fin = avm_suma(hoy, AVM_DIAS), out = [];
+  AVM_GEN.forEach(function(g) { try { (g(hoy, fin) || []).forEach(function(x) { if (x && x.id && x.fecha) out.push(x); }); } catch (e) { console.warn('Avisos (' + (g.name || '?') + '):', e.message); } });
+  out.sort(function(a, b) { return a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : (a.id < b.id ? -1 : 1); });
+  return out;
+}
+// Guarda la lista (solo Patricio, solo con la nube ya leída y solo si ha cambiado).
+var _avmT = null;
+function avm_programar() {
+  clearTimeout(_avmT);
+  _avmT = setTimeout(function() {
+    try {
+      if (typeof getRol !== 'function' || getRol() !== 'admin' || !window._ultimaReconciliacion) return;
+      var items = avm_calcular(), prev = {};
+      try { prev = JSON.parse(localStorage.getItem(AVM_KEY) || '{}') || {}; } catch (e) { prev = {}; }
+      if (JSON.stringify(prev.items || []) === JSON.stringify(items)) return;
+      localStorage.setItem(AVM_KEY, JSON.stringify({ gen: new Date().toISOString(), desde: _fechaHoyLocal(), items: items }));
+    } catch (e) { console.warn('Avisos:', e.message); }
+  }, 4000);
+}
+// Al tocar un aviso: ejecuta su "Gestionar" (el mismo que en Pendientes).
+function avm_abrir(nav) {
+  if (!nav || !nav.accion) return;
+  try {
+    if (typeof _pendItems === 'undefined' || !Array.isArray(_pendItems)) return;
+    _pendItems.push(nav);
+    pend_gestionar(_pendItems.length - 1);
+  } catch (e) { console.warn('Abrir aviso:', e.message); }
+}
+// La app se abrió desde un aviso (?av=…): se espera al acceso con PIN y a la nube.
+(function() {
+  try {
+    var m = /[?&]av=([^&]+)/.exec(location.search || '');
+    if (m) { sessionStorage.setItem('avm_pend', decodeURIComponent(m[1])); history.replaceState(null, '', location.pathname); }
+  } catch (e) {}
+  var n = 0, t = setInterval(function() {
+    n++;
+    var p = null; try { p = sessionStorage.getItem('avm_pend'); } catch (e) {}
+    if (!p) { if (n > 5) clearInterval(t); return; }
+    if (typeof getRol === 'function' && getRol() === 'admin' && window._ultimaReconciliacion) {
+      clearInterval(t); try { sessionStorage.removeItem('avm_pend'); } catch (e) {}
+      setTimeout(function() { try { avm_abrir(JSON.parse(p)); } catch (e) {} }, 1200);
+    } else if (n > 300) clearInterval(t);
+  }, 1000);
+  // Si la app ya estaba abierta, el aviso llega como mensaje del service worker.
+  try { navigator.serviceWorker && navigator.serviceWorker.addEventListener('message', function(ev) { var d = ev.data || {}; if (d.tipo === 'gestinmo-aviso' && d.nav) { if (getRol() === 'admin') avm_abrir(d.nav); } }); } catch (e) {}
+  // Programar al abrir, cuando la nube esté leída.
+  var k = 0, t2 = setInterval(function() { k++; if (window._ultimaReconciliacion) { clearInterval(t2); setTimeout(avm_programar, 6000); } else if (k > 90) clearInterval(t2); }, 2000);
+})();
 function let_avisosPend() {
   var out = [], cfg = let_cfg();
   let_letras().forEach(function(l) {
@@ -28102,7 +28220,10 @@ function pend_calcular() {
           if (!_D) return;
           _D.ev.forEach(function(e) {
             var hoyD = e.fecha === _D.hoyS && (e.estado === 'previsto' || e.estado === 'confirmado');
-            if (!hoyD && e.estado !== 'sinApuntar') return;
+            // 16/12/2026 (Patry): desde 7 días antes, si sigue PREVISTO (sin confirmar) → "Gestionar" abre su ventana para confirmarlo
+            var _dF = Math.round((Date.parse(e.fecha + 'T12:00:00') - Date.parse(_D.hoyS + 'T12:00:00')) / 86400000);
+            var sinConf = !hoyD && e.estado === 'previsto' && !e.ajustado && !e.manual && _dF > 0 && _dF <= 7;
+            if (!hoyD && !sinConf && e.estado !== 'sinApuntar') return;
             // Si ya hay un cobro apuntado de esa acción (mismo tipo) a ±45 días, se da por cobrado
             var _tE = Date.parse(e.fecha);
             if (_opsD.some(function(o) { return o && !o.deleted && o.ticker === e.ticker && o.tipo === (e.scrip ? 'scrip' : 'dividendo') && Math.abs(Date.parse(o.fecha) - _tE) <= 45 * 86400000; })) return;
@@ -28111,8 +28232,8 @@ function pend_calcular() {
             var det = (!e.scrip && pe && pe.acciones > 0) ? fmtGlobal(Math.round(pe.acciones)) + ' acc. × ' + fmtGlobal((e.importe / pe.acciones).toFixed(2)) + ' € = ' : '';
             var tipoTxt = e.estado === 'confirmado' || (e.ajustado && !e.manual) ? 'confirmado' : (e.manual ? 'añadido a mano' : 'previsto');
             items.push({ icon: '💶',
-              t: (hoyD ? 'Hoy se cobra el dividendo de ' : 'Dividendo de ') + nom + (e.scrip ? ' (scrip)' : '') + (hoyD ? '' : ' sin apuntar (era el ' + divcal_fechaCorta(e.fecha) + ')'),
-              s: det + '~' + fmtGlobal((Math.round(e.importe * 100) / 100).toFixed(2)) + ' € brutos · ' + tipoTxt + ' · apúntalo cuando lo veas en el banco',
+              t: sinConf ? 'Dividendo de ' + nom + (e.scrip ? ' (scrip)' : '') + ' sin confirmar (previsto el ' + divcal_fechaCorta(e.fecha) + ')' : (hoyD ? 'Hoy se cobra el dividendo de ' : 'Dividendo de ') + nom + (e.scrip ? ' (scrip)' : '') + (hoyD ? '' : ' sin apuntar (era el ' + divcal_fechaCorta(e.fecha) + ')'),
+              s: sinConf ? 'Busca la fecha y el importe que anuncie la empresa y confírmalo · ~' + fmtGlobal((Math.round(e.importe * 100) / 100).toFixed(2)) + ' € brutos' : det + '~' + fmtGlobal((Math.round(e.importe * 100) / 100).toFixed(2)) + ' € brutos · ' + tipoTxt + ' · apúntalo cuando lo veas en el banco',
               accion: 'dividendo', empresa: _empD, divId: e.id || '', divTicker: e.ticker, divFecha: e.fecha, divImporte: e.importe, divScrip: !!e.scrip, divAcc: e.acciones || 0 });
           });
         });
@@ -29123,6 +29244,7 @@ function pend_render() {
   try { tes_renderInicio(); } catch (eTs) { console.warn('Tesorería (Inicio):', eTs.message); } // 11/11/2026
   try { res_renderInicio(); } catch (eRs) { console.warn('Resumen mensual (Inicio):', eRs.message); } // 11/11/2026
   try { emg_renderInicio(); } catch (eEm) { console.warn('Si me pasa algo (Inicio):', eEm.message); } // 12/11/2026
+  try { avm_programar(); } catch (eAv) {} // 16/12/2026: avisos del móvil
   var card = document.getElementById('pend-banner'); // 02/12/2026: franja de arriba (antes, el desplegable)
   var body = document.getElementById('pend-body');
   var contador = document.getElementById('pend-contador');
@@ -29589,6 +29711,7 @@ window._refreshCurrentModule = function(key) {
     'fin:tesoreria_manual': 'finanzas', // 11/11/2026
     'fin:objetivo_patrimonio': 'finanzas', // 11/11/2026
     'app:push_subs': 'inicio', // 04/12/2026
+    'app:avisos_prog': 'inicio', // 16/12/2026
     'inmuebles:incidencias': 'inmuebles', 'contratos:actas': 'contratos', // 11/11/2026
     'inmuebles:seguros_mediador': 'inmuebles', // 03/12/2026
     'patricio:emergencia': 'finanzas', // 12/11/2026
