@@ -3944,6 +3944,15 @@ window.cargarTradingOkarStats = async function() {
   }
 };
 
+// 16/12/2026 (Patry): vigilancia de los avisos del móvil. GitHub deja en
+// gestinmo_data/app_avisos_estado cuándo se ejecutó por última vez y si algún
+// móvil ha dejado de aceptar avisos. La app solo lo LEE (no está en DATA_KEYS).
+window._leerEstadoAvisos = async function() {
+  try { const s = await getDoc(doc(db, 'gestinmo_data', 'app_avisos_estado')); window._avisosEstado = s.exists() ? (JSON.parse(s.data().value || 'null') || {}) : { nunca: true }; }
+  catch (e) { window._avisosEstado = null; }
+  try { if (typeof pend_render === 'function') pend_render(); } catch (e) {}
+};
+
 </script>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -24257,6 +24266,28 @@ AVM_GEN.push(function dividendos(hoy, fin) {
   });
   return out;
 });
+// Vigilancia: si GitHub lleva más de 2 días sin ejecutarse (p. ej. porque desactivó la tarea
+// programada) o si este móvil ha dejado de aceptar avisos, sale arriba en Pendientes.
+function avm_avisoEstado() {
+  if (typeof getRol !== 'function' || getRol() !== 'admin') return null;
+  var E = window._avisosEstado, subs = avi_load(), mios = Object.keys(subs).filter(function(k) { return subs[k] && !subs[k].deleted; });
+  if (!E || !mios.length) return null; // sin leer aún, o sin ningún móvil con avisos
+  if (E.nunca) return null; // aún no ha llegado la primera ejecución diaria
+  var dias = E.ultima ? Math.floor((Date.now() - Date.parse(E.ultima)) / 86400000) : 99;
+  if (dias >= 2) return { icon: '🔕', t: 'Los avisos del móvil llevan ' + dias + ' días sin enviarse', s: 'Puede que GitHub haya parado la tarea diaria · pulsa para ver cómo reactivarla', accion: 'avisos_estado', empresa: 'patricio' };
+  var _mio = subs[avi_idAparato()];
+  var cad = (E.caducados || []).filter(function(a) { return a === avi_idAparato() && !(_mio && _mio.updatedAt && E.ultima && _mio.updatedAt > E.ultima); }); // si ya se reactivó después, no sale
+  if (cad.length) return { icon: '🔕', t: 'Este móvil ha dejado de recibir los avisos', s: 'Pulsa para volver a activarlos', accion: 'avisos_estado', empresa: 'patricio' };
+  return null;
+}
+function avm_ayudaEstado() {
+  var E = window._avisosEstado || {}, cad = (E.caducados || []).indexOf(avi_idAparato()) >= 0;
+  if (cad) { avi_activar(); return; }
+  showConfirm('🔕', 'Avisos del móvil parados', 'GitHub desactiva las tareas programadas de un repositorio que pasa 60 días sin cambios. La app hace un cambio automático cada mes para evitarlo, pero si aun así se ha parado: entra en GitHub → okartap/gestinmo → Actions → "Avisos GestInmo" y pulsa "Enable workflow". Si no lo ves, díselo a Claude.', [
+    { label: 'Cancelar', cls: 'c', fn: function() {} },
+    { label: 'Abrir GitHub', cls: 'g', fn: function() { window.open('https://github.com/okartap/gestinmo/actions/workflows/avisos.yml', '_blank'); } }
+  ]);
+}
 function avm_calcular() {
   var hoy = _fechaHoyLocal(), fin = avm_suma(hoy, AVM_DIAS), out = [];
   AVM_GEN.forEach(function(g) { try { (g(hoy, fin) || []).forEach(function(x) { if (x && x.id && x.fecha) out.push(x); }); } catch (e) { console.warn('Avisos (' + (g.name || '?') + '):', e.message); } });
@@ -24304,7 +24335,7 @@ function avm_abrir(nav) {
   // Si la app ya estaba abierta, el aviso llega como mensaje del service worker.
   try { navigator.serviceWorker && navigator.serviceWorker.addEventListener('message', function(ev) { var d = ev.data || {}; if (d.tipo === 'gestinmo-aviso' && d.nav) { if (getRol() === 'admin') avm_abrir(d.nav); } }); } catch (e) {}
   // Programar al abrir, cuando la nube esté leída.
-  var k = 0, t2 = setInterval(function() { k++; if (window._ultimaReconciliacion) { clearInterval(t2); setTimeout(avm_programar, 6000); } else if (k > 90) clearInterval(t2); }, 2000);
+  var k = 0, t2 = setInterval(function() { k++; if (window._ultimaReconciliacion) { clearInterval(t2); setTimeout(avm_programar, 6000); setTimeout(function() { try { if (getRol() === 'admin' && window._leerEstadoAvisos) window._leerEstadoAvisos(); } catch (e) {} }, 9000); } else if (k > 90) clearInterval(t2); }, 2000);
 })();
 function let_avisosPend() {
   var out = [], cfg = let_cfg();
@@ -28195,6 +28226,7 @@ function pend_calcular() {
       // 11/11/2026 (Patry, idea I2 opción B): en diciembre, lo que aún se puede hacer por la Renta.
       try { var _ppDic = renta_avisoDiciembre(new Date()); if (_ppDic) items.push(_ppDic); } catch (ePD) {}
       try { var _emgP = emg_avisoPend(); if (_emgP) items.push(_emgP); } catch (eEP) {} // 12/11/2026
+      try { var _avE = avm_avisoEstado(); if (_avE) items.push(_avE); } catch (eAE) {} // 16/12/2026: vigilancia de los avisos del móvil
       try { sib_avisosFechas().forEach(function(x) { items.push(x); }); } catch (eSF) {} // 15/11/2026
       try { prs_avisosPend().forEach(function(x) { items.push(x); }); } catch (ePA) {} // 13/11/2026
       try { let_avisosPend().forEach(function(x) { items.push(x); }); } catch (eLA) {} // 16/12/2026: Letras del Tesoro
@@ -28276,6 +28308,7 @@ function pend_calcular() {
   // subidas, Saveback, foto del día 1; el que vence antes primero),
   // 3) datos del mes para la Renta, 4) datos que faltan e informativos.
   var _nivel = function(it) {
+    if (it.accion === 'avisos_estado') return 1; // 16/12/2026
     if (it.icon === '🚨' || it.accion === 'nube' || it.accion === 'copia_drive' || it.icon === '💾' || it.icon === '🔒') return 1;
     if (it.accion === 'letra') return it.dias <= 7 ? 2 : 4; // 16/12/2026: urgente a 7 días
     if (['contrato', 'ipc', 'subida', 'saveback', 'patrimonio_snapshot'].indexOf(it.accion) >= 0) return 2;
@@ -29350,6 +29383,8 @@ function pend_gestionar(i) {
     rgas_ordenarAbrir(); // 08/11/2026
   } else if (it.accion === 'ppconf') {
     fin_ppConfirmar(it.fondoId, it.anio); // 08/11/2026
+  } else if (it.accion === 'avisos_estado') {
+    avm_ayudaEstado(); // 16/12/2026
   } else if (it.accion === 'letra') {
     let_irA(); // 16/12/2026
   } else if (it.accion === 'prestamo') {

@@ -8,6 +8,7 @@ on:
   schedule:
     - cron: '0 5 * * *'
     - cron: '0 6 * * *'
+    - cron: '30 4 1 * *' # día 1 de cada mes: mantener viva la tarea (ver trabajo "mantener")
   workflow_dispatch:
     inputs:
       modo:
@@ -19,11 +20,30 @@ on:
       - 'avisos/prueba.txt'
 permissions:
   contents: read
+# GitHub desactiva las tareas programadas si el repositorio pasa 60 días sin
+# cambios. El día 1 de cada mes se apunta la fecha en avisos/vivo.txt para que
+# eso no ocurra nunca (no toca la app).
 concurrency:
   group: avisos
   cancel-in-progress: false
 jobs:
+  mantener:
+    if: github.event.schedule == '30 4 1 * *'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apuntar la fecha
+        run: |
+          date -u +%Y-%m-%dT%H:%M:%SZ > avisos/vivo.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add avisos/vivo.txt
+          git commit -m "Avisos: mantener activa la tarea diaria" || exit 0
+          git push
   avisar:
+    if: github.event.schedule != '30 4 1 * *'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
