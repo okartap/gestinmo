@@ -24266,6 +24266,175 @@ AVM_GEN.push(function dividendos(hoy, fin) {
   });
   return out;
 });
+// ── Parte 2 de los avisos del móvil (16/12/2026) ─────────────────────────
+function avm_nomInq(c) { return '«' + (c.inqNombre || c.dir || 'inquilino') + '»' + (c.ref ? ' (' + c.ref + ')' : ''); }
+// 4 · Contrato de vivienda/local: 127 días (plazo para no renovar, LAU 4 meses + 7), 7 días y el día
+// 5 · IPC: el día 15 del mes del aniversario, si sigue sin actualizar
+// 6 · Subida de renta pactada: 7 días antes y el día
+AVM_GEN.push(function contratos(hoy, fin) {
+  var out = [], inmPorRef = pend_inmPorRef();
+  (JSON.parse(localStorage.getItem('contratos:lista') || '[]') || []).forEach(function(c) {
+    if (!c || c.deleted || c.estado !== 'activo') return;
+    var rus = c.tipo === 'rustica' || c.tipo === 'rusticatemp'; if (rus) return; // las fincas rústicas van aparte (parte 4)
+    var emp = pend_empresaContrato(c, inmPorRef), nom = avm_nomInq(c), f0 = String(c.fin || '').slice(0, 10);
+    var navC = { accion: 'contrato', id: c.id, empresa: emp };
+    if (/^\d{4}-\d{2}-\d{2}$/.test(f0)) {
+      [[127, 'En 7 días vence el plazo para no renovar a ' + nom + '. ¿Quieres renovarlo?'], [7, 'El contrato de ' + nom + ' vence en 7 días.'], [0, 'Hoy vence el contrato de ' + nom + '.']].forEach(function(x) {
+        var f = avm_suma(f0, -x[0]); if (f >= hoy && f <= fin) out.push({ id: 'con:' + c.id + ':' + f0 + ':' + x[0], fecha: f, title: '📄 Contrato', body: x[1], nav: navC });
+      });
+    }
+    var p = String(c.inicio || '').slice(0, 10).split('-');
+    if (p.length === 3) {
+      [parseInt(hoy.slice(0, 4), 10), parseInt(hoy.slice(0, 4), 10) + 1].forEach(function(y) {
+        if (y <= parseInt(p[0], 10)) return;
+        var f = y + '-' + p[1] + '-15', aniv = y + '-' + p[1] + '-' + p[2];
+        if (f < hoy || f > fin || (f0 && aniv > f0)) return;
+        var aplic = c.ipcAplicado;
+        var ya = Array.isArray(aplic) ? aplic.some(function(z) { return z && z.mes && z.mes.slice(0, 4) === String(y); }) : String(aplic || '').slice(0, 4) === String(y);
+        if (!ya) out.push({ id: 'ipc:' + c.id + ':' + y, fecha: f, title: '📈 IPC', body: 'Ya está publicado el IPC: actualiza la renta de ' + nom + '.', nav: { accion: 'ipc', id: c.id, empresa: emp } });
+      });
+    }
+    (c.subidasPactadas || []).forEach(function(s) {
+      var fs = String((s && s.fecha) || '').slice(0, 10); if (!s || s.aplicada || !fs) return;
+      [[7, 'En 7 días sube la renta de '], [0, 'Hoy sube la renta de ']].forEach(function(x) {
+        var f = avm_suma(fs, -x[0]); if (f >= hoy && f <= fin) out.push({ id: 'sub:' + c.id + ':' + fs + ':' + x[0], fecha: f, title: '📈 Subida de renta', body: x[1] + nom + ' a ' + avm_eur2(sib_num(s.importe)) + '. Factúralo con el importe nuevo.', nav: { accion: 'subida', id: c.id, empresa: emp } });
+      });
+    });
+  });
+  return out;
+});
+// 7 · Seguro de cada piso: 37 días antes (plazo para no renovar, 1 mes + 7) y el día de la renovación
+// 8 · IBI: 7 días antes y el día del cargo (si coinciden varios pisos, un solo aviso)
+AVM_GEN.push(function segurosIbi(hoy, fin) {
+  var out = [], regs = inm_seguroIbiLoad(), ibi = {};
+  loadInmuebles().forEach(function(inm, idx) {
+    if (!inm || inm.deleted || inm.estado === 'vendido') return;
+    var emp = normEmpresa(String(inm.propietario || 'patrimer').toLowerCase()), nom = inm.ref || inm.direccion || 'inmueble';
+    var sg = inm.seguro || {}, pr = sg.renovacion ? sib_proximaAnual(sg.renovacion) : null;
+    if (pr) {
+      var ult = regs.filter(function(r) { return r && !r.deleted && inm_recEs(r, idx) && numES(r.seguro) > 0; }).sort(function(a, b) { return b.anio - a.anio; })[0];
+      var med = (sib_mediadorDe(sg).nombre || '').trim();
+      var nav = { accion: 'seg_fecha', idx: idx, anio: parseInt(pr.slice(0, 4), 10), empresa: emp };
+      var f37 = avm_suma(pr, -37);
+      if (f37 >= hoy && f37 <= fin) out.push({ id: 'seg:' + (inm.ref || idx) + ':' + pr + ':37', fecha: f37, title: '🛡️ Seguro', body: 'En 7 días vence el plazo para no renovar el seguro de ' + nom + '. ¿Lo revisas' + (med ? ' con ' + med : '') + '?', nav: nav });
+      if (pr >= hoy && pr <= fin) out.push({ id: 'seg:' + (inm.ref || idx) + ':' + pr + ':0', fecha: pr, title: '🛡️ Seguro', body: 'Hoy se renueva el seguro de ' + nom + (ult ? ' (prima ' + avm_eur2(numES(ult.seguro)) + ')' : '') + '.', nav: nav });
+    }
+    var u = regs.filter(function(r) { return r && !r.deleted && inm_recEs(r, idx) && r.ibiFecha; }).sort(function(a, b) { return b.anio - a.anio; })[0];
+    if (u) {
+      var pi = sib_proximaAnual(u.ibiFecha); if (!pi) return;
+      var yaEste = regs.some(function(r) { return r && !r.deleted && inm_recEs(r, idx) && parseInt(r.anio, 10) === parseInt(pi.slice(0, 4), 10) && r.ibiFecha && r.ibiFecha < hoy; });
+      if (yaEste) return;
+      [7, 0].forEach(function(d) {
+        var f = avm_suma(pi, -d); if (f < hoy || f > fin) return;
+        (ibi[f + '|' + d] = ibi[f + '|' + d] || []).push({ nom: nom, imp: numES(u.ibi), idx: idx, anio: parseInt(pi.slice(0, 4), 10), emp: emp, ref: inm.ref || String(idx) });
+      });
+    }
+  });
+  Object.keys(ibi).forEach(function(k) {
+    var f = k.split('|')[0], d = +k.split('|')[1], L = ibi[k], tot = L.reduce(function(s, x) { return s + x.imp; }, 0);
+    var cuando = d === 0 ? 'Hoy se carga' : 'En 7 días se carga';
+    var quien = L.length === 1 ? L[0].nom : L.length + ' pisos';
+    out.push({ id: 'ibi:' + f + ':' + d + ':' + L.map(function(x) { return x.ref; }).sort().join(','), fecha: f, title: '🏛️ IBI', body: cuando + ' el IBI de ' + quien + (tot > 0 ? ' (' + avm_eur(tot) + ')' : '') + '.',
+      nav: L.length === 1 ? { accion: 'ibi_fecha', idx: L[0].idx, anio: L[0].anio, empresa: L[0].emp } : { accion: 'avm_modulo', modulo: 'inmuebles' } });
+  });
+  return out;
+});
+// 9 · Renta (IRPF): pagos 60 % (30/06) y 40 % (05/11), 7 días antes y el día;
+//     presentación con domiciliación: 1 de junio y 7 días antes del límite (editable en Renta)
+function renta_limiteDomic(Y) { var x = renta_resLoad()[String(Y)] || {}; return x.limiteDomic || ((Y + 1) + '-06-25'); }
+AVM_GEN.push(function renta(hoy, fin) {
+  var out = [], Yh = parseInt(hoy.slice(0, 4), 10);
+  [Yh - 1, Yh].forEach(function(Y) {
+    var nav = { accion: 'avm_renta', anio: Y, empresa: 'patricio' };
+    var real = renta_resReal(Y), imp = null, est = false;
+    if (real) imp = real.tipo === 'devolver' ? -numES(real.importe) : numES(real.importe);
+    else { try { imp = renta_estimacionAnio(Y); est = true; } catch (e) { imp = null; } }
+    if (imp !== null && imp > 0) {
+      var pl = renta_plazos(imp), suf = est ? ' (estimado)' : '';
+      [[(Y + 1) + '-06-30', '1.er plazo de la Renta ' + Y + ' (60 %): ' + avm_eur(pl.p1) + suf], [(Y + 1) + '-11-05', '2.º plazo de la Renta ' + Y + ' (40 %): ' + avm_eur(pl.p2) + suf]].forEach(function(x, n) {
+        if (n === 1 && est) return; // el 2.º plazo solo con el resultado real
+        [7, 0].forEach(function(d) { var f = avm_suma(x[0], -d); if (f >= hoy && f <= fin) out.push({ id: 'ren:' + Y + ':p' + (n + 1) + ':' + d, fecha: f, title: '🧾 Renta', body: (d ? 'En 7 días se carga el ' : 'Hoy se carga el ') + x[1] + '.', nav: nav }); });
+      });
+    }
+    if (!real) {
+      var lim = renta_limiteDomic(Y), limTxt = parseInt(lim.slice(8, 10), 10) + ' de ' + HIP_MES[parseInt(lim.slice(5, 7), 10) - 1];
+      [(Y + 1) + '-06-01', avm_suma(lim, -7)].forEach(function(f, n) {
+        if (f < hoy || f > fin || f > lim) return;
+        var dias = Math.round((Date.parse(lim + 'T12:00:00') - Date.parse(f + 'T12:00:00')) / 86400000);
+        out.push({ id: 'renp:' + Y + ':' + lim + ':' + n, fecha: f, title: '🧾 Renta', body: 'Quedan ' + dias + ' días para presentar la Renta ' + Y + ' con domiciliación (hasta el ' + limTxt + ').', nav: nav });
+      });
+    }
+  });
+  return out;
+});
+// 10 · Urbanitae: 7 días antes del vencimiento y, al día siguiente, si sigue "en curso"
+AVM_GEN.push(function urbanitae(hoy, fin) {
+  var out = [];
+  ['patrimer', 'patricio', 'industrias'].forEach(function(emp) {
+    var l = []; try { l = JSON.parse(localStorage.getItem('fin:urbanitae:' + emp) || '[]') || []; } catch (x) {}
+    l.forEach(function(u) {
+      if (!u || u.deleted || u.estado === 'cobrado' || typeof fin_urbanitaeVencimiento !== 'function') return;
+      var dv = fin_urbanitaeVencimiento(u); if (!dv || isNaN(dv.getTime())) return;
+      var v = sib_ymd(dv), nom = u.nombre || 'proyecto', key = u.id || nom;
+      var obra = (typeof urbav_ultimo === 'function') ? urbav_ultimo(u) : null;
+      var f7 = avm_suma(v, -7), f1 = avm_suma(v, 1);
+      if (f7 >= hoy && f7 <= fin) out.push({ id: 'urb:' + emp + ':' + key + ':' + v + ':7', fecha: f7, title: '🏗️ Urbanitae', body: 'En 7 días vence ' + nom + ' (' + avm_eur(sib_num(u.capital)) + ').' + (obra && obra.pct != null ? ' La obra va al ' + obra.pct + ' %.' : ''), nav: { accion: 'avm_urb', empresa: emp, urbId: u.id || '', urbNom: nom, editar: false } });
+      if (f1 >= hoy && f1 <= fin) out.push({ id: 'urb:' + emp + ':' + key + ':' + v + ':s', fecha: f1, title: '🏗️ Urbanitae', body: nom + ' debía vencer ayer y sigue en curso. ¿Se ha retrasado? Márcalo como devuelto o pon la nueva fecha.', nav: { accion: 'avm_urb', empresa: emp, urbId: u.id || '', urbNom: nom, editar: true } });
+    });
+  });
+  return out;
+});
+// 12a · Seguro de hogar de la hipoteca: 7 días antes del cargo (comprobar saldo) y el día
+// 12b · Saldo de la cuenta de la hipoteca: el día 1 del mes en que ya no cubre la cuota
+AVM_GEN.push(function hipoteca(hoy, fin) {
+  var out = [];
+  hip_activas('patricio').forEach(function(x) {
+    if (!hip_cuadro(x).length) return;
+    var nom = (x.nombre || 'hipoteca') + (x.banco ? ' ' + x.banco : ''), nav = { accion: 'hipoteca', empresa: 'patricio' };
+    if (x.hogarRenov) {
+      var r = sib_proximaAnual(x.hogarRenov), prima = numES(x.hogarPrima);
+      if (r) [[7, 'En 7 días se carga el seguro de hogar de la ' + nom + (prima ? ' (' + avm_eur2(prima) + ')' : '') + '. Comprueba que hay saldo.'], [0, 'Hoy se carga el seguro de hogar de la ' + nom + (prima ? ' (' + avm_eur2(prima) + ')' : '') + '.']].forEach(function(z) {
+        var f = avm_suma(r, -z[0]); if (f >= hoy && f <= fin) out.push({ id: 'hipseg:' + (x.id || nom) + ':' + r + ':' + z[0], fecha: f, title: '🏠 Hipoteca', body: z[1], nav: nav });
+      });
+    }
+    var S = hip_saldo(x);
+    if (S && S.primeraNo) {
+      var f1 = S.primeraNo.slice(0, 7) + '-01';
+      if (f1 < hoy && S.primeraNo >= hoy) f1 = hoy; // ya estamos en ese mes: se avisa hoy
+      if (f1 >= hoy && f1 <= fin) out.push({ id: 'hipsal:' + (x.id || nom) + ':' + S.primeraNo.slice(0, 7), fecha: f1, title: '🏦 Hipoteca', body: 'Este mes el saldo de la ' + nom + ' ya no cubre la cuota: hay que ingresar ' + avm_eur2(S.otro) + ' más.', nav: nav });
+    }
+  });
+  return out;
+});
+// Abrir lo que piden los avisos nuevos (los demás usan el "Gestionar" de Pendientes).
+function avm_irRenta(anio) {
+  showModule('renta');
+  setTimeout(function() { renta_anio = anio; renta_render(); var b = document.getElementById('renta-resultado-real'); if (b && b.scrollIntoView) b.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 300);
+}
+function avm_irUrb(it) {
+  showModule('finanzas');
+  setTimeout(function() {
+    var s = document.getElementById('fin-urbanitae-section');
+    if (s) { if (typeof fin_seccionColapsada === 'function' && fin_seccionColapsada('urbanitae')) fin_toggleSeccion('urbanitae'); s.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    if (!it.editar) return;
+    var data = fin_load('fin:urbanitae'), i = -1;
+    data.forEach(function(u, k) { if (u && !u.deleted && ((it.urbId && u.id === it.urbId) || (!it.urbId && u.nombre === it.urbNom))) i = k; });
+    if (i >= 0) setTimeout(function() { fin_editarUrbanitae(i); }, 400);
+  }, 350);
+}
+// Fecha límite para presentar la Renta con domiciliación (cambia un poco cada año).
+function renta_limiteEditar() {
+  if (bloqueaSiViewer('Cambiar la fecha límite de la Renta')) return;
+  var Y = renta_anio, lim = renta_limiteDomic(Y);
+  prs_capa('<div style="text-align:center;font-family:\'Rajdhani\',sans-serif;font-size:16px;font-weight:700;color:var(--silver-bright);">📅 Renta ' + Y + ' · límite con domiciliación</div>'
+    + '<div style="font-size:11.5px;color:var(--text-secondary);text-align:center;margin:6px 0 10px;">Último día para presentarla domiciliando el pago (lo publica Hacienda; suele ser hacia el 25 de junio).</div>'
+    + '<input id="rlim-fecha" type="date" value="' + lim + '" style="' + PRS_INP + '-webkit-appearance:none;appearance:none;">' + prs_botones('renta_limiteGuardar()'));
+}
+function renta_limiteGuardar() {
+  var f = (document.getElementById('rlim-fecha') || {}).value; if (!f) { avisar('Pon la fecha.'); return; }
+  var m = renta_resLoad(), Y = String(renta_anio); m[Y] = Object.assign({}, m[Y] || {}, { limiteDomic: f, updatedAt: new Date().toISOString() });
+  localStorage.setItem('renta:resultado', JSON.stringify(m)); prs_cerrarCapa(); renta_resReal_render(); try { avm_programar(); } catch (e) {}
+}
 // Vigilancia: si GitHub lleva más de 2 días sin ejecutarse (p. ej. porque desactivó la tarea
 // programada) o si este móvil ha dejado de aceptar avisos, sale arriba en Pendientes.
 function avm_avisoEstado() {
@@ -29383,6 +29552,12 @@ function pend_gestionar(i) {
     rgas_ordenarAbrir(); // 08/11/2026
   } else if (it.accion === 'ppconf') {
     fin_ppConfirmar(it.fondoId, it.anio); // 08/11/2026
+  } else if (it.accion === 'avm_renta') {
+    avm_irRenta(it.anio); // 16/12/2026: avisos del móvil
+  } else if (it.accion === 'avm_urb') {
+    avm_irUrb(it);
+  } else if (it.accion === 'avm_modulo') {
+    showModule(it.modulo);
   } else if (it.accion === 'avisos_estado') {
     avm_ayudaEstado(); // 16/12/2026
   } else if (it.accion === 'letra') {
@@ -31248,7 +31423,9 @@ function renta_resReal_render() {
       + '<div style="display:flex;gap:8px;margin-top:10px;"><button onclick="renta_resEditar()" style="flex:1;background:rgba(255,255,255,0.05);border:1px solid var(--border);border-radius:10px;color:var(--silver-bright);font-family:\'Rajdhani\',sans-serif;font-size:12.5px;font-weight:700;padding:8px;cursor:pointer;">✎ Editar</button>'
       + '<button onclick="renta_resBorrar()" style="flex:1;background:none;border:1px solid rgba(255,90,90,.4);border-radius:10px;color:#ff7b7b;font-family:\'Rajdhani\',sans-serif;font-size:12.5px;font-weight:700;padding:8px;cursor:pointer;">Quitar</button></div>';
   } else {
+    var _lim = renta_limiteDomic(Y);
     h += '<div style="font-size:11.5px;color:var(--silver-dim);line-height:1.5;margin-bottom:10px;">Cuando presentes la declaración, mete aquí el resultado.<br>Mientras tanto, "Próximos 90 días" usa la previsión.</div>'
+      + '<div onclick="renta_limiteEditar()" style="font-size:11.5px;color:var(--silver-mid);margin-bottom:10px;cursor:pointer;">📅 Con domiciliación, hasta el <b>' + _lim.split('-').reverse().join('/') + '</b> <span style="color:var(--text-secondary);">✎</span></div>'
       + '<button onclick="renta_resEditar()" style="width:100%;background:rgba(91,141,238,.1);border:1px solid rgba(91,141,238,.4);border-radius:10px;color:#5b8dee;font-family:\'Rajdhani\',sans-serif;font-size:13px;font-weight:700;padding:9px;cursor:pointer;">＋ Meter el resultado real</button>';
   }
   box.innerHTML = h + '</div>';
@@ -31284,7 +31461,7 @@ function renta_resGuardar() {
   var imp = numES(document.getElementById('rres-importe').value);
   if (!(imp > 0)) { avisar('⚠️ Escribe el importe del resultado.'); return; }
   var m = renta_resLoad();
-  m[String(renta_anio)] = { importe: Math.round(imp * 100) / 100, tipo: document.getElementById('rres-tipo').value === 'devolver' ? 'devolver' : 'pagar', updatedAt: new Date().toISOString() };
+  m[String(renta_anio)] = Object.assign({}, m[String(renta_anio)] || {}, { importe: Math.round(imp * 100) / 100, tipo: document.getElementById('rres-tipo').value === 'devolver' ? 'devolver' : 'pagar', deleted: false, updatedAt: new Date().toISOString() }); // 16/12/2026: conserva la fecha límite
   localStorage.setItem('renta:resultado', JSON.stringify(m));
   var capa = document.getElementById('rres-capa'); if (capa) capa.remove();
   renta_resReal_render();
@@ -31293,7 +31470,7 @@ function renta_resGuardar() {
 function renta_resBorrar() {
   if (bloqueaSiViewer('Quitar el resultado de la Renta')) return;
   showConfirm('🧾', 'Quitar el resultado', '¿Quitar el resultado real de la Renta ' + renta_anio + '? La agenda volverá a usar la previsión.', [{ label: 'Quitar', cls: 'r', fn: function() {
-    var m = renta_resLoad(); m[String(renta_anio)] = { deleted: true, updatedAt: new Date().toISOString() };
+    var m = renta_resLoad(), _lm = (m[String(renta_anio)] || {}).limiteDomic; m[String(renta_anio)] = { deleted: true, updatedAt: new Date().toISOString() }; if (_lm) m[String(renta_anio)].limiteDomic = _lm;
     localStorage.setItem('renta:resultado', JSON.stringify(m)); renta_resReal_render();
   } }]);
 }
