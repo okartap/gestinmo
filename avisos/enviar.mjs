@@ -27,6 +27,18 @@ const db = admin.firestore();
 
 const leerValor = async (doc) => { const s = await db.collection('gestinmo_data').doc(doc).get(); try { return s.exists ? JSON.parse(s.data().value || 'null') : null; } catch (e) { return null; } };
 
+// 26/12/2026: modo "diag" — comprueba si la app ha dejado la lista de avisos en la nube.
+// Solo escribe recuentos y fechas (nunca textos ni datos).
+if (modo === 'diag') {
+  for (const d of ['app_avisos_prog', 'app_push_subs', 'app_avisos_estado', 'app_registro_actividad']) {
+    const s = await db.collection('gestinmo_data').doc(d).get();
+    if (!s.exists) { console.log(d + ': NO EXISTE'); continue; }
+    let v = null; try { v = JSON.parse(s.data().value || 'null'); } catch (e) {}
+    const n = Array.isArray(v) ? v.length : (v && Array.isArray(v.items) ? v.items.length : (v && typeof v === 'object' ? Object.keys(v).length : 0));
+    console.log(d + ': existe · elementos ' + n + ' · actualizado ' + (s.data().updatedAt && s.data().updatedAt.toDate ? s.data().updatedAt.toDate().toISOString() : String(s.data().updatedAt || '?')) + (v && v.gen ? ' · calculada ' + v.gen : ''));
+  }
+  process.exit(0);
+}
 const subs = (await leerValor('app_push_subs')) || {};
 const lista = Object.entries(subs).filter(([, s]) => s && !s.deleted && s.endpoint && s.vapidPub && s.vapidPriv).map(([id, s]) => Object.assign({ _id: id }, s));
 // 16/12/2026: estado para la vigilancia de la app (última ejecución y móviles que ya no aceptan avisos).
