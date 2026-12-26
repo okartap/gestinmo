@@ -30,7 +30,7 @@ const leerValor = async (doc) => { const s = await db.collection('gestinmo_data'
 // 26/12/2026: modo "diag" — comprueba si la app ha dejado la lista de avisos en la nube.
 // Solo escribe recuentos y fechas (nunca textos ni datos).
 if (modo === 'diag') {
-  for (const d of ['app_avisos_prog', 'app_push_subs', 'app_avisos_estado', 'app_registro_actividad']) {
+  for (const d of ['app_avisos_prog', 'app_push_subs', 'app_avisos_estado', 'app_registro_actividad', 'inmuebles_seguros_mediador', 'fin_hipotecas_patricio', 'fin_letras_patrimer', 'app_ultimo_backup_drive', 'contratos_lista', 'fin_tesoreria_manual', 'patricio_emergencia']) {
     const s = await db.collection('gestinmo_data').doc(d).get();
     if (!s.exists) { console.log(d + ': NO EXISTE'); continue; }
     let v = null; try { v = JSON.parse(s.data().value || 'null'); } catch (e) {}
