@@ -35,6 +35,8 @@ if (modo === 'diag') {
     if (!s.exists) { console.log(d + ': NO EXISTE'); continue; }
     let v = null; try { v = JSON.parse(s.data().value || 'null'); } catch (e) {}
     const n = Array.isArray(v) ? v.length : (v && Array.isArray(v.items) ? v.items.length : (v && typeof v === 'object' ? Object.keys(v).length : 0));
+    if (d === 'app_avisos_prog' && v && Array.isArray(v.items)) { const f = {}; v.items.forEach(x => { f[x.fecha] = (f[x.fecha] || 0) + 1; }); console.log('  fechas (solo recuento): ' + Object.keys(f).sort().map(k => k.slice(5) + '×' + f[k]).join(' ')); }
+    if (d === 'app_push_subs' && v && typeof v === 'object') console.log('  móviles: ' + Object.values(v).filter(x => x && !x.deleted && x.endpoint).length + ' activos de ' + Object.keys(v).length);
     console.log(d + ': existe · elementos ' + n + ' · actualizado ' + (s.data().updatedAt && s.data().updatedAt.toDate ? s.data().updatedAt.toDate().toISOString() : String(s.data().updatedAt || '?')) + (v && v.gen ? ' · calculada ' + v.gen : ''));
   }
   process.exit(0);
