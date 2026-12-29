@@ -2338,7 +2338,7 @@ window.addEventListener('online', _flushOutbox);
 // desaparezca en silencio. También muestra la versión del archivo que está
 // ejecutando ese aparato en ese momento, para poder descartar que un
 // aparato esté sirviendo una copia vieja guardada en caché.
-const BUILD_ID = '261229_01';
+const BUILD_ID = '261229_02';
 window.BUILD_ID = BUILD_ID;
 let _authOk = null; // null = comprobando todavía, true/false = resultado ya conocido
 let _authError = '';
@@ -23834,7 +23834,7 @@ function let_render() {
     var diasCol = vivaFila && c.dias != null && c.dias <= 7 ? (c.dias < 0 ? '#e57373' : '#e0a23a') : '';
     var r = '<div style="padding:9px 0;border-top:1px solid rgba(255,255,255,.06);"><div style="display:flex;align-items:center;gap:8px;">'
       + (adm ? '<span onclick="let_borrar(\'' + l.id + '\')" style="color:#e57373;font-size:16px;font-weight:700;width:18px;text-align:right;cursor:pointer;">✕</span>' : '')
-      + '<div style="flex:1;min-width:0;"><div style="font-size:13.5px;color:var(--silver-bright);"><b>' + l.plazo + ' meses</b> · ' + let_pct(l.tipo) + (l.docSus ? ' <a href="' + sib_esc(l.docSus) + '" target="_blank" rel="noopener" title="Resguardo de la compra" style="text-decoration:none;">📎</a>' : '') + (l.docVen ? ' <a href="' + sib_esc(l.docVen) + '" target="_blank" rel="noopener" title="Resguardo del vencimiento" style="text-decoration:none;">📎</a>' : '') + '</div><div style="font-size:10.5px;color:' + (diasCol || 'var(--text-secondary)') + ';">' + sub + '</div></div>'
+      + '<div style="flex:1;min-width:0;"><div style="font-size:13.5px;color:var(--silver-bright);"><b>' + l.plazo + ' meses</b> · ' + let_pct(l.tipo) + (l.docSus ? ' <a href="' + sib_esc(l.docSus) + '" target="_blank" rel="noopener" title="Resguardo de la compra" style="color:#5b8dee;text-decoration:none;display:inline-flex;vertical-align:middle;padding:3px 5px;">' + _svgVer(16) + '</a>' : '') + (l.docVen ? ' <a href="' + sib_esc(l.docVen) + '" target="_blank" rel="noopener" title="Resguardo del vencimiento" style="color:#5b8dee;text-decoration:none;display:inline-flex;vertical-align:middle;padding:3px 5px;">' + _svgVer(16) + '</a>' : '') + '</div><div style="font-size:10.5px;color:' + (diasCol || 'var(--text-secondary)') + ';">' + sub + '</div></div>'
       + '<div style="text-align:right;"><div style="font-size:13.5px;font-weight:700;color:var(--silver-bright);white-space:nowrap;">' + fin_fmt(c.efectivo) + '</div><div style="font-size:10.5px;color:var(--accent-green);white-space:nowrap;">+' + fin_fmt(c.bruto) + (c.estimado ? ' est.' : '') + '</div></div>'
       + (adm ? '<span onclick="let_editar(\'' + l.id + '\')" style="color:var(--text-secondary);font-size:16px;width:18px;text-align:center;cursor:pointer;">✎</span>' : '') + '</div>';
     if (vivaFila) {
@@ -32879,8 +32879,8 @@ function rgas_fecha(f) { var p = String(f || '').split('-'); return p.length ===
 function rgas_filaHtml(g, anio, o) {
   o = o || {};
   var id = rgas_id(g).replace(/'/g, "\\'"), adm = rgas_esAdmin() && !o.soloVer;
-  var foto = g.fotoUrl ? ' <a href="' + g.fotoUrl + '" target="_blank" style="color:#5b8dee;font-size:11px;">📎 ver</a>'
-    + ' <button onclick="rgas_compartir(' + anio + ',\'' + id + '\')" title="Compartir" style="background:none;border:none;color:#5b8dee;font-size:11px;cursor:pointer;padding:0;display:inline-flex;align-items:center;gap:3px;vertical-align:middle;">' + _svgCompartir(12) + '</button>' : '';
+  var foto = g.fotoUrl ? ' <a href="' + g.fotoUrl + '" target="_blank" title="Ver" style="color:#5b8dee;text-decoration:none;display:inline-flex;align-items:center;vertical-align:middle;padding:3px 5px;">' + _svgVer(16) + '</a>'
+    + ' <button onclick="rgas_compartir(' + anio + ',\'' + id + '\')" title="Compartir" style="background:none;border:none;color:#5b8dee;cursor:pointer;padding:3px 5px;margin-left:4px;display:inline-flex;align-items:center;vertical-align:middle;">' + _svgCompartir(15) + '</button>' : '';
   var mu = rgas_esMueble(g), Y = o.anioRenta || anio, imp = numES(g.importe) || 0;
   var sub = mu ? ('Pagado: ' + fmtGlobal(imp) + ' €' + (parseInt(String(g.fecha || '').slice(0, 4), 10) < Y ? ' en ' + String(g.fecha).slice(0, 4) : '') + (o.sub ? ' · ' + o.sub : '')) : (o.sub || g.categoria || '');
   return '<div style="padding:7px 0;border-bottom:1px solid rgba(255,255,255,0.05);font-size:12.5px;' + (o.gris ? 'opacity:.6;' : '') + '"><div style="display:flex;align-items:center;gap:8px;">'
