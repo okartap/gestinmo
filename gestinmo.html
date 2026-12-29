@@ -2338,7 +2338,7 @@ window.addEventListener('online', _flushOutbox);
 // desaparezca en silencio. También muestra la versión del archivo que está
 // ejecutando ese aparato en ese momento, para poder descartar que un
 // aparato esté sirviendo una copia vieja guardada en caché.
-const BUILD_ID = '261226_01';
+const BUILD_ID = '261229_01';
 window.BUILD_ID = BUILD_ID;
 let _authOk = null; // null = comprobando todavía, true/false = resultado ya conocido
 let _authError = '';
@@ -7747,7 +7747,6 @@ con editar/borrar en cada línea. -->
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:10px;">
-        <div style="font-size:13px;font-weight:700;color:#e07070;" id="renta-total-gastos">— €</div>
         <span style="color:var(--text-secondary);font-size:16px;" id="renta-chevron-gastos">›</span>
       </div>
     </div>
@@ -7783,7 +7782,7 @@ con editar/borrar en cada línea. -->
          el resto de modales de Renta Patricio. -->
     <div style="margin-bottom:12px;">
       <div style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;letter-spacing:.5px;text-align:center;">MES</div>
-      <select id="renta-nom-mes" style="width:100%;background:var(--navy-mid);border:1px solid var(--border);border-radius:10px;color:var(--silver-bright);font-family:'Rajdhani',sans-serif;font-size:14px;padding:10px 12px;box-sizing:border-box;text-align:center;text-align-last:center;"></select>
+      <select id="renta-nom-mes" onchange="renta_nomCambiaMes()" style="width:100%;background:var(--navy-mid);border:1px solid var(--border);border-radius:10px;color:var(--silver-bright);font-family:'Rajdhani',sans-serif;font-size:14px;padding:10px 12px;box-sizing:border-box;text-align:center;text-align-last:center;"></select>
       <div id="renta-nom-anio-aviso" style="display:none;font-size:11.5px;font-weight:700;color:var(--accent-amber);text-align:center;margin-top:5px;"></div>
     </div>
     <div style="margin-bottom:12px;">
@@ -7803,6 +7802,7 @@ con editar/borrar en cada línea. -->
            romper nada de lo que ya tengas guardado. -->
       <div style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;letter-spacing:.5px;text-align:center;">CUOTA DE AUTÓNOMO (€)</div>
       <input id="renta-nom-ss" type="text" inputmode="decimal" onfocus="focusInputEl(this)" onblur="fmtInputEl(this)" style="width:100%;background:var(--navy-mid);border:1px solid var(--border);border-radius:10px;color:var(--silver-bright);font-family:'Rajdhani',sans-serif;font-size:14px;padding:10px 12px;box-sizing:border-box;text-align:center;">
+      <div style="font-size:11.5px;color:var(--text-secondary);text-align:center;margin-top:6px;line-height:1.4;">Si solo es la paga extra, deja el autónomo a 0: se paga una vez al mes.</div>
     </div>
     <button onclick="renta_guardarNomina()" style="width:100%;background:#5b8dee;border:none;border-radius:12px;color:#fff;font-family:'Rajdhani',sans-serif;font-size:15px;font-weight:700;letter-spacing:1px;padding:14px;cursor:pointer;margin-bottom:10px;">GUARDAR</button>
     <button onclick="renta_cerrarModalNomina()" style="width:100%;background:var(--navy-mid);border:1px solid var(--border);border-radius:12px;color:var(--silver-dim);font-family:'Rajdhani',sans-serif;font-size:14px;padding:12px;cursor:pointer;">Cancelar</button>
@@ -11917,13 +11917,13 @@ function sp_render(c) {
     const importe = fmtE(parseFloat(s.importe) || 0) + unidad;
     const fecha = fmtDate(s.fecha);
     return '<div style="display:flex;align-items:center;gap:10px;background:var(--navy-card);border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:8px;">' +
+      '<div onclick="sp_eliminar(' + i + ')" title="Eliminar" style="color:var(--silver-dim);cursor:pointer;font-size:15px;padding:2px 4px;flex-shrink:0;">🗑️</div>' +
       '<div style="font-size:18px;flex-shrink:0;">' + (s.aplicada ? '✅' : '📈') + '</div>' +
       '<div style="flex:1;min-width:0;">' +
         '<div style="font-size:13px;font-weight:700;color:var(--silver-bright);">' + importe + '</div>' +
         '<div style="font-size:11px;color:var(--silver-dim);margin-top:1px;">Desde el ' + fecha + (s.aplicada ? ' · ya aplicada' : ' · pendiente de aplicar') + '</div>' +
       '</div>' +
       (s.aplicada ? '' : '<button class="btn-secondary" style="width:auto;padding:6px 10px;font-size:11px;margin:0;flex-shrink:0;" onclick="sp_marcarAplicada(' + i + ')">Marcar aplicada</button>') +
-      '<div onclick="sp_eliminar(' + i + ')" title="Eliminar" style="color:var(--silver-dim);cursor:pointer;font-size:15px;padding:2px 4px;flex-shrink:0;">🗑️</div>' +
     '</div>';
   }).join('');
 }
@@ -12336,9 +12336,9 @@ function act_render() {
       + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b style="font-size:13.5px;color:var(--silver-bright);">📋 ' + tit + '</b><span style="font-size:12px;color:var(--text2);">' + rinf_fecha(a.fecha) + '</span></div>'
       + '<div style="font-size:12px;color:var(--text2);margin-top:4px;">' + (a.estancias || []).length + ' estancias · ' + det + ' con detalles · ' + n + ' foto' + (n === 1 ? '' : 's') + (a.tipo === 'salida' && numES(a.fianza) > 0 ? ' · a devolver ' + fmtGlobal(act_devolver(a)) + ' €' : '') + '</div>'
       + '<div style="display:grid;grid-template-columns:' + (adm ? '1fr 1fr 1fr' : '1fr') + ';gap:6px;margin-top:8px;">'
-      + (adm ? '<div onclick="act_editar(\'' + a.id + '\')" style="text-align:center;border:1px solid rgba(91,141,238,.5);border-radius:9px;padding:7px;font-size:12px;font-weight:700;color:#8fb0f5;cursor:pointer;">✎ Editar</div>' : '')
-      + '<div onclick="act_pdf(\'' + a.id + '\')" style="text-align:center;border:1px solid rgba(91,141,238,.5);border-radius:9px;padding:7px;font-size:12px;font-weight:700;color:#8fb0f5;cursor:pointer;">📤 PDF</div>'
       + (adm ? '<div onclick="act_borrar(\'' + a.id + '\')" style="text-align:center;border:1px solid rgba(229,115,115,.5);border-radius:9px;padding:7px;font-size:12px;font-weight:700;color:#e57373;cursor:pointer;">✕ Borrar</div>' : '')
+      + '<div onclick="act_pdf(\'' + a.id + '\')" style="text-align:center;border:1px solid rgba(91,141,238,.5);border-radius:9px;padding:7px;font-size:12px;font-weight:700;color:#8fb0f5;cursor:pointer;">📤 PDF</div>'
+      + (adm ? '<div onclick="act_editar(\'' + a.id + '\')" style="text-align:center;border:1px solid rgba(91,141,238,.5);border-radius:9px;padding:7px;font-size:12px;font-weight:700;color:#8fb0f5;cursor:pointer;">✎ Editar</div>' : '')
       + '</div></div>';
   };
   var h = '<div style="font-size:12px;color:var(--text2);margin-bottom:10px;line-height:1.4;">Estado del piso al entrar y al salir el inquilino, con fotos, contadores, llaves y fianza.</div>';
@@ -15841,11 +15841,10 @@ function fac_renderHistorico() {
       var mesNum = parseInt(meses[m].mes.slice(5,7)) - 1;
       var mesNom = MESES[mesNum] || meses[m].mes;
       html += '<div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid rgba(255,255,255,0.05);font-size:15px;">';
-      html += '<span style="color:var(--silver-mid);">' + mesNom + ' ' + yr + '</span>';
+      html += '<span style="color:var(--silver-mid);"><span onclick="fac_eliminarMes(\'' + meses[m].mes + '\')" style="font-size:12px;color:var(--silver-dim);cursor:pointer;margin-right:12px;" title="Borrar mes">🗑️</span>' + mesNom + ' ' + yr + '</span>';
       html += '<div style="display:flex;align-items:center;gap:12px;">';
       html += '<span style="color:var(--silver-bright);">' + fmtEurDec(meses[m].importe) + '</span>';
       html += '<span onclick="fac_editarMes(\'' + meses[m].mes + '\',' + meses[m].importe + ')" style="font-size:12px;color:var(--accent-blue);cursor:pointer;">Editar</span>';
-      html += '<span onclick="fac_eliminarMes(\'' + meses[m].mes + '\')" style="font-size:12px;color:var(--silver-dim);cursor:pointer;" title="Borrar mes">🗑️</span>';
       html += '</div></div>';
     }
     html += '</div>';
@@ -18889,9 +18888,9 @@ function cal_renderLista(){
           <div class="cal-kv"><span>Años para amortizar</span><b>${e.amort > 0 ? '~' + e.amort.toFixed(1).replace('.',',') + ' años' : '—'}</b></div>
           <div class="cal-kv"><span>${ct ? 'Contacto · fecha' : 'Actualizado'}</span><span style="color:var(--silver-bright)">${ct ? ct + ' · ' : ''}${e.fecha || ''}</span></div>
           <div class="cal-btns">
+            <div class="cal-btn del" onclick="eliminarEstudio(${i},event)">✕</div>
             <div class="cal-btn pri" onclick="cal_verEstudio(${i})">VER ESTUDIO</div>
             <div class="cal-btn" onclick="cal_editarEstudio(${i})">✎ EDITAR</div>
-            <div class="cal-btn del" onclick="eliminarEstudio(${i},event)">✕</div>
           </div>`;
         resRows.appendChild(ex);
       }
@@ -20283,7 +20282,8 @@ function fin_load(base) {
   } catch(e) { return []; }
 }
 // 07/11/2026 (Patry, opción A): tarjetas compactas en Cuentas, Fondos y
-// Urbanitae — ✎ al principio, importe y ✕ al final, sin botones grandes.
+// Urbanitae, sin botones grandes. 29/12/2026 (Patry): en TODA la app ✕ borrar a
+// la IZQUIERDA y ✎ editar a la DERECHA (editar a mano, borrar lejos).
 function fin_haceDiasCorto(iso) {
   if (!iso) return '';
   var t = Date.parse(iso); if (!isFinite(t)) return '';
@@ -20296,12 +20296,12 @@ function fin_filaCompacta(o) {
   var admin = !(typeof getRol === 'function' && getRol() !== 'admin');
   var ed = admin && o.editar, qu = admin && o.quitar;
   return '<div style="display:flex;align-items:center;gap:8px;">'
-    + (ed ? '<span onclick="' + o.editar + '" title="Editar" style="color:var(--text-secondary);font-size:16px;width:18px;flex-shrink:0;text-align:center;cursor:pointer;">✎</span>' : (o.sinHueco ? '' : '<span style="width:18px;flex-shrink:0;"></span>'))
+    + (qu ? '<span onclick="' + o.quitar + '" title="Eliminar" style="color:#e57373;font-size:16px;font-weight:700;width:18px;flex-shrink:0;text-align:center;cursor:pointer;">✕</span>' : (o.sinHueco ? '' : '<span style="width:18px;flex-shrink:0;"></span>'))
     + '<div style="flex:1;min-width:0;"' + (ed ? ' onclick="' + o.editar + '"' : '') + '><div class="fin-card-nombre" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + o.nombre + '</div>'
     + (o.sub ? '<div style="font-size:10.5px;color:var(--text-secondary);line-height:1.35;">' + o.sub + '</div>' : '') + '</div>'
     + '<div class="fin-card-saldo">' + o.importe + '</div>'
     + (o.derecha || '')
-    + (qu ? '<span onclick="' + o.quitar + '" title="Eliminar" style="color:#e57373;font-size:16px;font-weight:700;width:20px;flex-shrink:0;text-align:right;cursor:pointer;">✕</span>' : '')
+    + (ed ? '<span onclick="' + o.editar + '" title="Editar" style="color:#5b8dee;font-size:16px;width:20px;flex-shrink:0;text-align:right;cursor:pointer;">✎</span>' : '')
     + '</div>';
 }
 function fin_save(base, data) {
@@ -21019,15 +21019,15 @@ function caja_htmlCuenta(c) {
     } else {
       // 10/10/2026 (261010_01): sin columna SALDO (el saldo es el verde de arriba);
       // todo el espacio sobrante va al concepto.
-      h += '<table class="caja-tbl"><colgroup><col style="width:44px"><col><col style="width:50px"><col style="width:46px"></colgroup>';
-      h += '<tr><th>FECHA</th><th class="cpt">CONCEPTO</th><th class="num">IMPORTE</th><th></th></tr>';
+      h += '<table class="caja-tbl"><colgroup><col style="width:26px"><col style="width:44px"><col><col style="width:50px"><col style="width:28px"></colgroup>';
+      h += '<tr><th></th><th>FECHA</th><th class="cpt">CONCEPTO</th><th class="num">IMPORTE</th><th></th></tr>';
       // Lo más reciente arriba (decidido con Patry)
       for (var i = movs.length - 1; i >= 0; i--) {
         var m = movs[i], imp = parseFloat(m.importe) || 0;
-        h += '<tr><td class="fch">' + caja_fmtFechaCorta(m.fecha) + '</td>';
+        h += '<tr><td class="ico">' + (m.inicial ? '' : '<span onclick="caja_borrar(\'' + m.id + '\')" style="color:#e57373;">✕</span>') + '</td><td class="fch">' + caja_fmtFechaCorta(m.fecha) + '</td>';
         h += '<td class="cpt">' + caja_esc(m.concepto) + '</td>';
         h += '<td class="num" style="color:' + (imp < 0 ? '#e05c5c' : 'var(--accent-green)') + ';">' + (imp < 0 ? '-' : '') + caja_fmtEntero(imp) + '</td>';
-        h += '<td class="ico"><span onclick="caja_editar(\'' + m.id + '\')">✎</span>' + (m.inicial ? '' : '<span onclick="caja_borrar(\'' + m.id + '\')">✕</span>') + '</td></tr>';
+        h += '<td class="ico"><span onclick="caja_editar(\'' + m.id + '\')" style="color:#5b8dee;">✎</span></td></tr>';
       }
       h += '</table>';
     }
@@ -21228,10 +21228,10 @@ function fin_renderAcciones() {
       + ((rs.dcaActivo && (parseFloat(rs.dcaImporte) || 0) > 0) ? '<div class="fin-meta-item" style="width:100%;color:var(--silver-dim);font-size:11px;margin-top:2px;">' + fin_dcaTextoTarjeta(rs) + '</div>' : '') + '</div>';
     html += '<div class="fin-card-actions">';
     html += fin_movHtml('accion', idxS, rs); // PUNTO 250
-    html += '<div class="fin-action-btn" onclick="fin_editarAccionSimple(' + idxS + ')">Editar</div>';
+    html += '<div class="fin-action-btn red" onclick="fin_borrarAccionSimple(' + idxS + ')">Eliminar</div>';
     html += '<div class="fin-action-btn" onclick="fin_extraAbrir(\'accion\',' + idxS + ')">＋ Aportación</div>';
     html += '<div class="fin-action-btn" onclick="fin_pasarADetallado(' + idxS + ')">Pasar a detallado</div>';
-    html += '<div class="fin-action-btn red" onclick="fin_borrarAccionSimple(' + idxS + ')">Eliminar</div>';
+    html += '<div class="fin-action-btn" onclick="fin_editarAccionSimple(' + idxS + ')">Editar</div>';
     html += '</div></div>';
   }
   var tickers = Object.keys(pos);
@@ -21362,10 +21362,8 @@ function fin_verHistorico(ticker) {
     for (var m = 0; m < listaAnio.length; m++) {
       var d = listaAnio[m].op;
       var origIdx = listaAnio[m].idx;
-      var iconos = '<span style="float:right;white-space:nowrap;">' +
-        '<span onclick="fin_editarAccion(' + origIdx + ')" style="cursor:pointer;padding:2px 4px;" title="Editar">✎</span>' +
-        '<span onclick="fin_borrarAccionMov(' + origIdx + ',\'' + ticker + '\')" style="cursor:pointer;padding:2px 4px;" title="Borrar">🗑️</span>' +
-        '</span>';
+      var iconos = '<span onclick="fin_editarAccion(' + origIdx + ')" style="float:right;cursor:pointer;padding:2px 4px;color:#5b8dee;font-size:14px;" title="Editar">✎</span>' +
+        '<span onclick="fin_borrarAccionMov(' + origIdx + ',\'' + ticker + '\')" style="cursor:pointer;padding:2px 10px 2px 0;" title="Borrar">🗑️</span>';
       if (d.tipo === 'dividendo') {
         var imp = parseFloat(d.divImporte) || parseFloat(d.precio) || 0;
         var acc = parseFloat(d.divAcciones) || 0;
@@ -22402,7 +22400,7 @@ function tes_calcular(emp) {
       var noms = JSON.parse(localStorage.getItem('renta:nominas:' + y) || '[]') || [], sN = 0, nN = 0;
       var MES_N = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
       noms.forEach(function(n) {
-        if (!n || n.deleted) return; var ix = MES_N.indexOf(n.mes); if (ix < 0) return;
+        if (!n || n.deleted || renta_nomSoloExtra(n)) return; var ix = MES_N.indexOf(n.mes); if (ix < 0) return;
         var neto = (numES(n.bruto) || 0) - (numES(n.retencion) || 0) - (numES(n.ss) || 0);
         if (neto > 0) { sN += neto / RENTA_NOM_FACTOR[ix]; nN++; }
       });
@@ -22618,10 +22616,10 @@ function tes_render() {
   man.forEach(function(it) {
     var imp = numES(it.importe) || 0, id = String(it.id).replace(/'/g, "\\'");
     h += '<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:12.5px;">'
-      + (tes_esAdmin() ? '<span onclick="tes_manualAbrir(\'' + id + '\')" style="color:#5b8dee;font-size:14px;width:18px;text-align:center;cursor:pointer;">✎</span>' : '')
+      + (tes_esAdmin() ? '<span onclick="tes_manualBorrar(\'' + id + '\')" style="color:#e57373;font-size:13px;width:18px;text-align:center;cursor:pointer;">✕</span>' : '')
       + '<span style="flex:1;min-width:0;color:var(--silver-bright);">' + sib_esc(it.concepto || '') + '<span style="display:block;color:var(--silver-dim);font-size:10.5px;">' + (it.repetir === 'mes' ? 'Cada mes desde ' : 'El ') + sib_fechaLarga(it.fecha) + '</span></span>'
       + '<span style="font-weight:700;white-space:nowrap;color:' + (imp > 0 ? '#3fae7f' : '#e57373') + ';">' + (imp > 0 ? '+' : '−') + fmtGlobal(Math.abs(imp)) + ' €</span>'
-      + (tes_esAdmin() ? '<span onclick="tes_manualBorrar(\'' + id + '\')" style="color:#e57373;font-size:13px;width:18px;text-align:center;cursor:pointer;">✕</span>' : '')
+      + (tes_esAdmin() ? '<span onclick="tes_manualAbrir(\'' + id + '\')" style="color:#5b8dee;font-size:14px;width:18px;text-align:center;cursor:pointer;">✎</span>' : '')
       + '</div>';
   });
   h += '</div>';
@@ -23586,10 +23584,10 @@ function prs_htmlTarjeta(p, c, adm) {
   var kp = function(t, v, col) { return '<div style="background:rgba(255,255,255,.04);border-radius:9px;padding:6px 3px;text-align:center;"><div style="font-size:9.5px;color:var(--text-secondary);letter-spacing:.4px;">' + t + '</div><b style="font-size:13.5px;' + (col ? 'color:' + col + ';' : '') + '">' + fin_fmt(v) + '</b></div>'; };
   var b = 'border:1px solid rgba(91,141,238,.5);border-radius:9px;padding:7px;text-align:center;font-size:12px;font-weight:700;color:#8fb0f5;cursor:pointer;';
   var h = '<div style="background:var(--navy-card);border:1px solid var(--border);border-radius:12px;padding:11px;margin-bottom:10px;">'
-    + '<div style="display:flex;align-items:center;gap:8px;">' + (adm ? '<span onclick="prs_editar(\'' + p.id + '\')" style="color:#5b8dee;cursor:pointer;">✎</span>' : '')
+    + '<div style="display:flex;align-items:center;gap:8px;">' + (adm ? '<span onclick="prs_borrar(\'' + p.id + '\')" style="color:#e57373;cursor:pointer;">✕</span>' : '')
     + '<div style="flex:1;font-size:13.5px;font-weight:700;color:var(--silver-bright);">🤝 ' + sib_esc(p.deudor || '') + (p.etiqueta ? ' · ' + sib_esc(p.etiqueta) : '') + '</div>'
     + '<span style="font-size:11px;color:' + (c.liquidado ? 'var(--accent-green)' : '#e0a23a') + ';">' + (c.liquidado ? 'liquidado ✓' : 'en curso') + '</span>'
-    + (adm ? '<span onclick="prs_borrar(\'' + p.id + '\')" style="color:#e57373;cursor:pointer;">✕</span>' : '') + '</div>'
+    + (adm ? '<span onclick="prs_editar(\'' + p.id + '\')" style="color:#5b8dee;cursor:pointer;">✎</span>' : '') + '</div>'
     + '<div style="font-size:11.5px;color:var(--text-secondary);margin-top:2px;">' + fin_fmt(c.capital) + ' el ' + rinf_fecha(p.fecha) + ' · ' + String(p.interes || 0).replace('.', ',') + ' % anual' + (p.garantias ? ' · ' + sib_esc(p.garantias) : '') + '</div>';
   if (!c.liquidado) {
     h += '<div style="height:7px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden;margin:9px 0 3px;"><i style="display:block;height:100%;width:' + pct + '%;background:var(--accent-green);"></i></div>'
@@ -23604,7 +23602,7 @@ function prs_htmlTarjeta(p, c, adm) {
   return h + '</div>';
 }
 function prs_htmlDetalle(p, c, adm) {
-  var r = function(a, b, cc, col, acc) { return '<div style="display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:12.5px;">' + (acc && adm ? '<span onclick="prs_movEditar(\'' + p.id + '\',\'' + acc + '\')" style="color:#5b8dee;cursor:pointer;">✎</span>' : (adm ? '<span style="width:12px;"></span>' : '')) + '<span style="flex:1;color:var(--silver-dim);">' + a + '</span><span style="width:84px;text-align:right;' + (col ? 'color:' + col + ';' : '') + '">' + b + '</span><span style="width:84px;text-align:right;">' + cc + '</span>' + (acc && adm ? '<span onclick="prs_movBorrar(\'' + p.id + '\',\'' + acc + '\')" style="color:#e57373;cursor:pointer;">✕</span>' : (adm ? '<span style="width:10px;"></span>' : '')) + '</div>'; };
+  var r = function(a, b, cc, col, acc) { return '<div style="display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:12.5px;">' + (acc && adm ? '<span onclick="prs_movBorrar(\'' + p.id + '\',\'' + acc + '\')" style="color:#e57373;cursor:pointer;">✕</span>' : (adm ? '<span style="width:12px;"></span>' : '')) + '<span style="flex:1;color:var(--silver-dim);">' + a + '</span><span style="width:84px;text-align:right;' + (col ? 'color:' + col + ';' : '') + '">' + b + '</span><span style="width:84px;text-align:right;">' + cc + '</span>' + (acc && adm ? '<span onclick="prs_movEditar(\'' + p.id + '\',\'' + acc + '\')" style="color:#5b8dee;cursor:pointer;">✎</span>' : (adm ? '<span style="width:10px;"></span>' : '')) + '</div>'; };
   var h = '<div style="margin-top:10px;border-top:1px solid var(--border);padding-top:8px;">'
     + r('<b style="font-size:10.5px;">FECHA</b>', '<b style="font-size:10.5px;">IMPORTE</b>', '<b style="font-size:10.5px;">QUEDA</b>');
   var queda = c.capital;
@@ -23835,10 +23833,10 @@ function let_render() {
     var sub = vivaFila ? ('Vence ' + let_fechaCorta(c.venc) + ' · ' + let_diasTxt(c.dias)) : ((est === 'reinvertida' ? '🔁 Reinvertida' : '💶 Cobrada') + ' · ' + let_fechaCorta(c.venc) + ' · neto ' + fin_fmt(c.neto));
     var diasCol = vivaFila && c.dias != null && c.dias <= 7 ? (c.dias < 0 ? '#e57373' : '#e0a23a') : '';
     var r = '<div style="padding:9px 0;border-top:1px solid rgba(255,255,255,.06);"><div style="display:flex;align-items:center;gap:8px;">'
-      + (adm ? '<span onclick="let_editar(\'' + l.id + '\')" style="color:var(--text-secondary);font-size:16px;width:18px;text-align:center;cursor:pointer;">✎</span>' : '')
+      + (adm ? '<span onclick="let_borrar(\'' + l.id + '\')" style="color:#e57373;font-size:16px;font-weight:700;width:18px;text-align:right;cursor:pointer;">✕</span>' : '')
       + '<div style="flex:1;min-width:0;"><div style="font-size:13.5px;color:var(--silver-bright);"><b>' + l.plazo + ' meses</b> · ' + let_pct(l.tipo) + (l.docSus ? ' <a href="' + sib_esc(l.docSus) + '" target="_blank" rel="noopener" title="Resguardo de la compra" style="text-decoration:none;">📎</a>' : '') + (l.docVen ? ' <a href="' + sib_esc(l.docVen) + '" target="_blank" rel="noopener" title="Resguardo del vencimiento" style="text-decoration:none;">📎</a>' : '') + '</div><div style="font-size:10.5px;color:' + (diasCol || 'var(--text-secondary)') + ';">' + sub + '</div></div>'
       + '<div style="text-align:right;"><div style="font-size:13.5px;font-weight:700;color:var(--silver-bright);white-space:nowrap;">' + fin_fmt(c.efectivo) + '</div><div style="font-size:10.5px;color:var(--accent-green);white-space:nowrap;">+' + fin_fmt(c.bruto) + (c.estimado ? ' est.' : '') + '</div></div>'
-      + (adm ? '<span onclick="let_borrar(\'' + l.id + '\')" style="color:#e57373;font-size:16px;font-weight:700;width:18px;text-align:right;cursor:pointer;">✕</span>' : '') + '</div>';
+      + (adm ? '<span onclick="let_editar(\'' + l.id + '\')" style="color:var(--text-secondary);font-size:16px;width:18px;text-align:center;cursor:pointer;">✎</span>' : '') + '</div>';
     if (vivaFila) {
       var chip = function(v, t) { var on = l.alVencer === v; return '<span ' + (adm ? 'onclick="let_alVencer(\'' + l.id + '\',\'' + v + '\')" ' : '') + 'style="font-size:11.5px;padding:4px 10px;border-radius:9px;cursor:' + (adm ? 'pointer' : 'default') + ';border:1px solid ' + (on ? '#d4af37' : 'var(--border)') + ';color:' + (on ? '#d4af37' : 'var(--text-secondary)') + ';">' + t + '</span>'; };
       r += '<div style="display:flex;justify-content:center;align-items:center;gap:6px;margin-top:7px;flex-wrap:wrap;"><span style="font-size:10.5px;color:var(--text-secondary);">Al vencer:</span>' + chip('reinvertir', '🔁 Reinvertir') + chip('cobrar', '💶 Cobrar') + '</div>';
@@ -24512,7 +24510,7 @@ AVM_GEN.push(function datosRenta(hoy, fin) {
     var f = ym + '-05'; if (f < hoy || f > fin) return;
     var ant = avm_mesAnt(ym), falta = [], navs = [];
     try { var noms = JSON.parse(localStorage.getItem('renta:nominas:' + ant.slice(0, 4)) || '[]'); var nomAnt = RENTA_MESES_NOMBRE[parseInt(ant.slice(5, 7), 10) - 1];
-      if (!noms.some(function(n) { return n && n.mes === nomAnt; })) { falta.push('la nómina de ' + avm_nomMes(ant)); navs.push({ accion: 'renta_datos', empresa: 'patricio' }); } } catch (e) {}
+      if (!noms.some(function(n) { return n && n.mes === nomAnt && !renta_nomSoloExtra(n); })) { falta.push('la nómina de ' + avm_nomMes(ant)); navs.push({ accion: 'renta_datos', empresa: 'patricio' }); } } catch (e) {}
     try { if (typeof rint_loadTodo === 'function' && !rint_loadTodo().some(function(x) { return x && !x.deleted && x.mes === ym; })) { falta.push('los intereses del 1 de ' + avm_nomMes(ym)); navs.push({ accion: 'intereses', empresa: 'patricio' }); } } catch (e) {}
     try { (JSON.parse(localStorage.getItem('fin:fondos:patricio') || '[]') || []).forEach(function(fS) {
       if (!fS || fS.deleted || !fS.saveActivo || (fS.saveHist || []).some(function(h) { return h && h.mes === ant; })) return;
@@ -24824,9 +24822,9 @@ function hip_htmlTarjeta(x, adm) {
   var kv = function(a, b, col) { return '<div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;padding:5px 0;border-top:1px solid rgba(255,255,255,.06);"><span style="color:var(--text-secondary);">' + a + '</span><span style="text-align:right;' + (col ? 'color:' + col + ';' : 'color:var(--silver-bright);') + '">' + b + '</span></div>'; };
   var pctMio = x.miPct == null || x.miPct === '' ? 50 : parseFloat(x.miPct);
   var h = '<div style="background:var(--navy-card);border:1px solid var(--border);border-radius:12px;padding:11px;margin-bottom:10px;">'
-    + '<div style="display:flex;align-items:center;gap:8px;">' + (adm ? '<span onclick="hip_editar(\'' + id + '\')" style="color:#5b8dee;cursor:pointer;">✎</span>' : '')
+    + '<div style="display:flex;align-items:center;gap:8px;">' + (adm ? '<span onclick="hip_borrar(\'' + id + '\')" style="color:#e57373;cursor:pointer;">✕</span>' : '')
     + '<div style="flex:1;text-align:center;font-size:13.5px;font-weight:700;color:var(--silver-bright);">🏦 ' + sib_esc(x.nombre || 'Hipoteca') + (x.banco ? ' · ' + sib_esc(x.banco) : '') + '</div>'
-    + (adm ? '<span onclick="hip_borrar(\'' + id + '\')" style="color:#e57373;cursor:pointer;">✕</span>' : '') + '</div>';
+    + (adm ? '<span onclick="hip_editar(\'' + id + '\')" style="color:#5b8dee;cursor:pointer;">✎</span>' : '') + '</div>';
   if (!hip_cuadro(x).length) return h + '<div style="font-size:12px;color:#e0a23a;text-align:center;margin-top:8px;">Faltan datos (capital inicial, tipo, nº de cuotas y fecha de la 1.ª cuota). Pulsa ✎.</div></div>';
   h += '<div style="text-align:center;margin-top:8px;"><div style="font-size:9.5px;letter-spacing:1px;color:var(--text-secondary);">QUEDA POR PAGAR (TOTAL)</div><div style="font-size:22px;font-weight:700;color:#e57373;font-family:\'Rajdhani\',sans-serif;">' + fin_fmt(E.pend) + '</div>'
     + '<div style="font-size:11.5px;color:var(--text-secondary);">Tu parte (' + String(pctMio).replace('.', ',') + ' %): <b style="color:#e57373;">' + fin_fmt(E.mia) + '</b> · resta en tu patrimonio</div></div>'
@@ -25295,8 +25293,8 @@ function fin_patHist_render() {
     html += '<div style="font-size:11px;color:var(--silver-dim);margin-top:2px;">Diferencia vs. mes anterior: ' + difHtml + '</div>';
     if (r.nota) html += '<div style="font-size:11px;color:var(--silver-bright);font-style:italic;margin-top:4px;">📝 ' + notas_esc(r.nota) + '</div>';
     html += '<div class="fin-card-actions">';
-    html += '<div class="fin-action-btn" onclick="fin_patHist_editarNota(\'' + r.id + '\')">' + (r.nota ? 'Editar nota' : 'Añadir nota') + '</div>';
     html += '<div class="fin-action-btn red" onclick="fin_patHist_borrar(\'' + r.id + '\')">Eliminar</div>';
+    html += '<div class="fin-action-btn" onclick="fin_patHist_editarNota(\'' + r.id + '\')">' + (r.nota ? 'Editar nota' : 'Añadir nota') + '</div>';
     html += '</div></div>';
   });
   listaEl.innerHTML = html;
@@ -26560,8 +26558,8 @@ function finper_render() {
     html += '<div class="fin-card-saldo">' + fin_fmt(tot) + '</div></div>';
     html += '<div style="font-size:11px;color:var(--silver-dim);margin-top:2px;">Diferencia vs. mes anterior: ' + difHtml + '</div>';
     html += '<div class="fin-card-actions">';
-    html += '<div class="fin-action-btn" onclick="finper_editar(\'' + r.id + '\')">Editar</div>';
     html += '<div class="fin-action-btn red" onclick="finper_borrar(\'' + r.id + '\')">Eliminar</div>';
+    html += '<div class="fin-action-btn" onclick="finper_editar(\'' + r.id + '\')">Editar</div>';
     html += '</div></div>';
   });
   if (listaEl) listaEl.innerHTML = html;
@@ -27552,12 +27550,11 @@ function divcal_render() {
       var idxEv = D.ev.indexOf(e);
       var editable = e.estado !== 'cobrado';
       h += '<div ' + (editable ? 'onclick="divcal_editar(' + idxEv + ')" ' : '') + 'style="display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12.5px;' + (editable ? 'cursor:pointer;' : '') + '">';
-      // 03/11/2026 (Patry): editar ✎ al PRINCIPIO de la fila y quitar ✕ al FINAL,
-      // separados, igual que en Otros ingresos (punto 243).
-      h += editable ? '<span style="color:var(--text-secondary);font-size:14px;width:18px;flex-shrink:0;text-align:center;">✎</span>' : '<span style="width:18px;flex-shrink:0;"></span>';
+      // 29/12/2026 (Patry): quitar ✕ a la IZQUIERDA y editar ✎ a la DERECHA, como en toda la app.
+      h += editable ? '<span onclick="event.stopPropagation();divcal_quitar(' + idxEv + ')" title="Quitar" style="color:#e57373;font-size:15px;font-weight:700;width:18px;flex-shrink:0;text-align:center;cursor:pointer;">✕</span>' : '<span style="width:18px;flex-shrink:0;"></span>';
       h += '<span style="width:9px;height:9px;border-radius:50%;background:' + col + ';flex-shrink:0;"></span>';
       h += '<span style="color:var(--silver-bright);flex:1;">' + (FIN_NOMBRES[e.ticker] || e.ticker) + ' <span style="color:var(--text-secondary);font-size:11px;">· ' + aprox + divcal_fechaCorta(e.fecha) + '</span></span>';
-      h += badge + '<span style="min-width:72px;text-align:right;color:var(--silver-bright);font-weight:600;">' + aprox + divcal_eur(e.importe) + '</span>' + (editable ? '<span onclick="event.stopPropagation();divcal_quitar(' + idxEv + ')" title="Quitar" style="color:#e57373;font-size:15px;font-weight:700;width:22px;flex-shrink:0;text-align:right;cursor:pointer;">✕</span>' : '<span style="width:22px;flex-shrink:0;"></span>') + '</div>';
+      h += badge + '<span style="min-width:72px;text-align:right;color:var(--silver-bright);font-weight:600;">' + aprox + divcal_eur(e.importe) + '</span>' + (editable ? '<span style="color:#5b8dee;font-size:15px;width:22px;flex-shrink:0;text-align:right;">✎</span>' : '<span style="width:22px;flex-shrink:0;"></span>') + '</div>';
     });
     h += '</div>';
   });
@@ -29000,10 +28997,10 @@ function inc_render() {
     var id = String(x.id).replace(/'/g, "\\'"), ab = x.estado !== 'resuelta', dias = inc_dias(x.fecha);
     var sub = [rinf_fecha(x.fecha), x.proveedor, x.telefono ? '📞 <a href="tel:' + sib_esc(String(x.telefono).replace(/\s/g, '')) + '" style="color:#5b8dee;">' + sib_esc(x.telefono) + '</a>' : '', numES(x.coste) > 0 ? fmtGlobal(numES(x.coste)) + ' €' + (x.gastoId ? ' → en Gastos ✓' : '') : ''].filter(Boolean);
     h += '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.05);font-size:12.5px;">'
-      + (adm ? '<span onclick="inc_abrir(\'' + refJ + '\',\'' + id + '\')" style="color:#5b8dee;font-size:14px;width:18px;text-align:center;cursor:pointer;flex-shrink:0;">✎</span>' : '')
+      + (adm ? '<span onclick="inc_borrar(\'' + id + '\')" style="color:#e57373;font-size:13px;width:18px;text-align:center;cursor:pointer;flex-shrink:0;">✕</span>' : '')
       + '<span style="flex:1;min-width:0;color:var(--silver-bright);">' + sib_esc(x.titulo || '') + '<span style="display:block;color:var(--text-secondary);font-size:10.5px;">' + sub.map(function(t, i) { return i === 2 && x.telefono ? t : (/<a /.test(t) ? t : sib_esc(t)); }).join(' · ') + '</span>' + (x.notas ? '<span style="display:block;color:var(--text-secondary);font-size:10.5px;font-style:italic;">' + sib_esc(x.notas) + '</span>' : '') + '</span>'
       + '<span style="font-size:10.5px;padding:2px 7px;border-radius:9px;white-space:nowrap;' + (ab ? 'color:#e0a23a;border:1px solid rgba(224,156,58,.5);' : 'color:var(--accent-green);border:1px solid rgba(76,175,130,.5);') + '">' + (ab ? 'abierta · ' + dias + ' día' + (dias === 1 ? '' : 's') : 'resuelta') + '</span>'
-      + (adm ? '<span onclick="inc_borrar(\'' + id + '\')" style="color:#e57373;font-size:13px;width:18px;text-align:center;cursor:pointer;flex-shrink:0;">✕</span>' : '')
+      + (adm ? '<span onclick="inc_abrir(\'' + refJ + '\',\'' + id + '\')" style="color:#5b8dee;font-size:14px;width:18px;text-align:center;cursor:pointer;flex-shrink:0;">✎</span>' : '')
       + '</div>';
   });
   var hace = new Date(); hace.setFullYear(hace.getFullYear() - 1); var hS = sib_ymd(hace);
@@ -29217,12 +29214,12 @@ function emg_htmlItem(lista, x, l1, l2, notas) {
   var adm = emg_esAdmin();
   var a = l1.filter(Boolean).map(sib_esc).join(' · '), b = l2.filter(Boolean).map(sib_esc).join(' · ');
   return '<div style="display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.05);">'
-    + (adm ? '<span onclick="emg_editarItem(\'' + lista + '\',\'' + x.id + '\')" style="color:#5b8dee;cursor:pointer;padding-top:1px;">✎</span>' : '')
+    + (adm ? '<span onclick="emg_borrarItem(\'' + lista + '\',\'' + x.id + '\')" style="color:#e57373;cursor:pointer;padding-top:1px;">✕</span>' : '')
     + '<div style="flex:1;font-size:13px;color:var(--silver-bright);"><b>' + sib_esc(x.nombre || '') + '</b>'
     + (a ? '<div style="font-size:12px;color:var(--silver-dim);margin-top:2px;">' + a + '</div>' : '')
     + (b ? '<div style="font-size:12px;color:var(--silver-dim);">' + b + '</div>' : '')
     + (notas ? '<div style="font-size:12px;color:var(--text-secondary);margin-top:3px;white-space:pre-wrap;">' + sib_esc(notas) + '</div>' : '') + '</div>'
-    + (adm ? '<span onclick="emg_borrarItem(\'' + lista + '\',\'' + x.id + '\')" style="color:#e57373;cursor:pointer;padding-top:1px;">✕</span>' : '') + '</div>';
+    + (adm ? '<span onclick="emg_editarItem(\'' + lista + '\',\'' + x.id + '\')" style="color:#5b8dee;cursor:pointer;padding-top:1px;">✎</span>' : '') + '</div>';
 }
 var EMG_CAMPOS = {
   seguros: [['nombre', 'QUÉ SEGURO', 'Ej.: Seguro de vida de la hipoteca'], ['compania', 'COMPAÑÍA', ''], ['poliza', 'Nº DE PÓLIZA', ''], ['telefono', 'TELÉFONO DE SINIESTROS', ''], ['capital', 'CAPITAL ASEGURADO', 'Ej.: toda la deuda de la hipoteca / 100.000 €'], ['beneficiarios', 'BENEFICIARIOS', ''], ['notas', 'QUÉ HAY QUE HACER', 'Ej.: avisar con el certificado de defunción antes de pagar más cuotas', 1]],
@@ -31527,7 +31524,7 @@ function renta_datosMesPendientes() {
     var dAnt = new Date(hoyD.getFullYear(), hoyD.getMonth() - 1, 1);
     var nombreAnt = RENTA_MESES_NOMBRE[dAnt.getMonth()];
     var noms = JSON.parse(localStorage.getItem('renta:nominas:' + dAnt.getFullYear()) || '[]');
-    var hayNomina = noms.some(function(n) { return n && n.mes === nombreAnt; });
+    var hayNomina = noms.some(function(n) { return n && n.mes === nombreAnt && !renta_nomSoloExtra(n); });
     if (!hayNomina) res.nomina = { mes: nombreAnt, anio: dAnt.getFullYear() };
   } catch (e) {}
   try {
@@ -31609,8 +31606,8 @@ function renta_resReal_render() {
     h += '<div style="font-size:24px;font-weight:700;font-family:\'Rajdhani\',sans-serif;color:' + (pagar ? '#ff7a7a' : '#4caf82') + ';">' + (pagar ? 'A PAGAR ' : 'A DEVOLVER ') + fmtGlobal(imp) + ' €</div>'
       + (pagar ? '<div style="font-size:11.5px;color:var(--silver-mid);margin-top:4px;line-height:1.6;">30/06/' + sig + ' · 1.er plazo (60 %): <b>' + fmtGlobal(pl.p1) + ' €</b><br>05/11/' + sig + ' · 2.º plazo (40 %): <b>' + fmtGlobal(pl.p2) + ' €</b></div>'
                : '<div style="font-size:11.5px;color:var(--silver-mid);margin-top:4px;">Pendiente de cobrar</div>')
-      + '<div style="display:flex;gap:8px;margin-top:10px;"><button onclick="renta_resEditar()" style="flex:1;background:rgba(255,255,255,0.05);border:1px solid var(--border);border-radius:10px;color:var(--silver-bright);font-family:\'Rajdhani\',sans-serif;font-size:12.5px;font-weight:700;padding:8px;cursor:pointer;">✎ Editar</button>'
-      + '<button onclick="renta_resBorrar()" style="flex:1;background:none;border:1px solid rgba(255,90,90,.4);border-radius:10px;color:#ff7b7b;font-family:\'Rajdhani\',sans-serif;font-size:12.5px;font-weight:700;padding:8px;cursor:pointer;">Quitar</button></div>';
+      + '<div style="display:flex;gap:8px;margin-top:10px;"><button onclick="renta_resBorrar()" style="flex:1;background:none;border:1px solid rgba(255,90,90,.4);border-radius:10px;color:#ff7b7b;font-family:\'Rajdhani\',sans-serif;font-size:12.5px;font-weight:700;padding:8px;cursor:pointer;">Quitar</button>'
+      + '<button onclick="renta_resEditar()" style="flex:1;background:rgba(255,255,255,0.05);border:1px solid var(--border);border-radius:10px;color:var(--silver-bright);font-family:\'Rajdhani\',sans-serif;font-size:12.5px;font-weight:700;padding:8px;cursor:pointer;">✎ Editar</button></div>';
   } else {
     var _lim = renta_limiteDomic(Y);
     h += '<div style="font-size:11.5px;color:var(--silver-dim);line-height:1.5;margin-bottom:10px;">Cuando presentes la declaración, mete aquí el resultado.<br>Mientras tanto, "Próximos 90 días" usa la previsión.</div>'
@@ -31746,19 +31743,15 @@ function renta_renderNominas() {
   for (var k = 0; k < idxOrdenados.length; k++) {
     var i = idxOrdenados[k];
     var n = nominas[i];
-    // PUNTO 166 (14/09/2026): "centra la info" — el bloque de mes+detalle
-    // pasa a centrarse dentro del hueco que le queda (flex:1), con los
-    // botones ✎/✕ siempre pegados a la derecha, igual que antes.
-    html += '<div style="background:rgba(255,255,255,0.04);border-radius:10px;padding:10px 12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">'
+    // 29/12/2026 (Patry): borrar ✕ a la izquierda y editar ✎ a la derecha (antes
+    // iban pegados y era fácil borrar por error), con el texto centrado.
+    html += '<div style="background:rgba(255,255,255,0.04);border-radius:10px;padding:10px 12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;">'
+      + '<button onclick="renta_borrarNomina(' + i + ')" title="Borrar" style="background:none;border:none;color:#e07070;font-size:16px;cursor:pointer;flex-shrink:0;">✕</button>'
       + '<div style="flex:1;text-align:center;"><div style="font-size:13px;font-weight:700;color:var(--silver-bright);">' + n.mes + '</div>'
-      + '<div style="font-size:11px;color:var(--text-secondary);">Bruto: ' + fmtGlobal(n.bruto) + '€ · IRPF: ' + fmtGlobal(n.retencion) + '€ · Autónomo: ' + fmtGlobal(n.ss) + '€</div></div>'
-      + '<div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">'
-      // PUNTO 129 (07/09/2026): antes solo se podía borrar y volver a crear —
-      // ahora hay un lápiz para editar la nómina ya guardada (p.ej. para
-      // rellenar la cuota de autónomo de un mes que se guardó sin ella).
-      + '<button onclick="renta_abrirModalNomina(' + i + ')" style="background:none;border:none;color:#5b8dee;font-size:15px;cursor:pointer;">✎</button>'
-      + '<button onclick="renta_borrarNomina(' + i + ')" style="background:none;border:none;color:#e07070;font-size:16px;cursor:pointer;">✕</button>'
-      + '</div></div>';
+      + '<div style="font-size:11px;color:var(--text-secondary);">Bruto: ' + fmtGlobal(n.bruto) + '€ · IRPF: ' + fmtGlobal(n.retencion) + '€ · Autónomo: ' + fmtGlobal(n.ss) + '€</div>'
+      + (renta_nomSoloExtra(n) ? '<div style="font-size:11px;color:var(--accent-amber);">Solo paga extra · falta la nómina del mes</div>' : '') + '</div>'
+      + '<button onclick="renta_abrirModalNomina(' + i + ')" title="Editar" style="background:none;border:none;color:#5b8dee;font-size:15px;cursor:pointer;flex-shrink:0;">✎</button>'
+      + '</div>';
   }
   cont.innerHTML = html;
   document.getElementById('renta-total-trabajo').textContent = fmtGlobal(totalBruto) + ' €';
@@ -31815,7 +31808,7 @@ function renta_nomLeerAnio(anio) {
 }
 function renta_nomUltimoMes(anio) { // índice 0–11 del último mes normal guardado, o -1
   var ult = -1;
-  renta_nomLeerAnio(anio).forEach(function(n) { var i = RENTA_MESES_NOMBRE.indexOf(n.mes); if (i > ult) ult = i; });
+  renta_nomLeerAnio(anio).forEach(function(n) { if (renta_nomSoloExtra(n)) return; var i = RENTA_MESES_NOMBRE.indexOf(n.mes); if (i > ult) ult = i; });
   return ult;
 }
 function renta_nomPropuesta() {
@@ -31829,6 +31822,14 @@ function renta_nomPropuesta() {
   // Sin pistas: la del mes anterior al de hoy (se cobra a final de mes)
   if (renta_anio === anioHoy) return { anio: anioHoy, mes: RENTA_MESES_NOMBRE[Math.max(0, hoy.getMonth() - 1)] };
   return { anio: renta_anio, mes: 'Enero' };
+}
+// 29/12/2026: si se propone "Enero" del año siguiente y se elige otro mes, ese mes
+// es del año que se está viendo (antes se guardaba en el año siguiente).
+var _nomProp = null;
+function renta_nomCambiaMes() {
+  var sel = document.getElementById('renta-nom-mes');
+  if (_nomProp && sel) _nomAnioDestino = (_nomProp.anio > renta_anio && sel.value !== _nomProp.mes) ? renta_anio : _nomProp.anio;
+  renta_nomPintarAviso();
 }
 function renta_nomPintarAviso() {
   var av = document.getElementById('renta-nom-anio-aviso'); if (!av) return;
@@ -31852,7 +31853,8 @@ function renta_abrirModalNomina(idx) {
     }
   }
   _nomAnioDestino = null;
-  if (!editando && sel) { var prop = renta_nomPropuesta(); sel.value = prop.mes; _nomAnioDestino = prop.anio; }
+  _nomProp = null;
+  if (!editando && sel) { var prop = renta_nomPropuesta(); sel.value = prop.mes; _nomAnioDestino = prop.anio; _nomProp = prop; }
   renta_nomPintarAviso();
   var titEl = document.getElementById('renta-modal-nomina-titulo');
   if (editando) {
@@ -31900,7 +31902,8 @@ function renta_cerrarModalNomina() {
   modal.style.top = '';
   renta_nomEditIdx = -1;
 }
-function renta_guardarNomina() {
+// modo: undefined (normal) · 'sumar' · 'sustituir' (cuando ese mes ya está guardado)
+function renta_guardarNomina(modo) {
   if (bloqueaSiViewer('Guardar una nómina')) return;
   var mes = document.getElementById('renta-nom-mes').value;
   var bruto = parseFmtGlobal(document.getElementById('renta-nom-bruto').value);
@@ -31912,11 +31915,32 @@ function renta_guardarNomina() {
   var _anioVista = renta_anio, _anioG = (renta_nomEditIdx < 0 && _nomAnioDestino) ? _nomAnioDestino : renta_anio;
   renta_anio = _anioG;
   var arr = renta_getNominas();
+  // 29/12/2026 (Patry): un mes solo puede estar una vez (la nube junta por mes).
+  var yaIdx = -1;
+  arr.forEach(function(n, i) { if (n && !n.deleted && n.mes === mes && i !== renta_nomEditIdx) yaIdx = i; });
+  if (yaIdx >= 0 && renta_nomEditIdx >= 0) { renta_anio = _anioVista; avisar('Ya hay otra nómina de ' + mes.toLowerCase() + ' guardada. Edita esa, o elige otro mes.'); return; }
+  if (yaIdx >= 0 && modo !== 'sumar' && modo !== 'sustituir') {
+    renta_anio = _anioVista;
+    var ya = arr[yaIdx], f2 = function(v) { return fmtGlobal(numES(v) || 0) + ' €'; };
+    var lin = function(t, a, b) { a = numES(a) || 0; b = numES(b) || 0; return t + ': ' + f2(a) + ' + ' + f2(b) + ' = ' + f2(Math.round((a + b) * 100) / 100); };
+    showConfirm('💼', 'Ya hay una nómina de ' + mes.toLowerCase() + ' ' + _anioG,
+      '¿Sumar esta a la que ya hay?\n\n' + lin('Bruto', ya.bruto, bruto) + '\n' + lin('IRPF', ya.retencion, retencion) + '\n' + lin('Autónomo', ya.ss, ss)
+      + ((numES(ya.ss) || 0) > 0 && (numES(ss) || 0) > 0 ? '\n\n⚠️ La cuota de autónomo saldría dos veces. Si no es correcto, cancela y pon el autónomo a 0.' : ''), [
+      { label: 'Sumar a la que ya hay', cls: 'g', fn: function() { renta_guardarNomina('sumar'); } },
+      { label: 'Sustituir la guardada', cls: 'r', fn: function() { renta_guardarNomina('sustituir'); } },
+      { label: 'Cancelar', cls: 'c', fn: function() {} }
+    ]);
+    return;
+  }
   // PUNTO 160 (10/09/2026): sello de modificación, para el blindaje de
   // sincronización de Nóminas — mismo motivo que Contratos.
   var _rentaAhora = new Date().toISOString();
   if (renta_nomEditIdx >= 0 && renta_nomEditIdx < arr.length) {
     arr[renta_nomEditIdx] = { mes: mes, bruto: bruto, retencion: retencion, ss: ss, updatedAt: _rentaAhora };
+  } else if (yaIdx >= 0) {
+    var _c2 = function(a, b) { return Math.round(((modo === 'sumar' ? (numES(a) || 0) : 0) + (numES(b) || 0)) * 100) / 100; };
+    arr[yaIdx] = Object.assign({}, arr[yaIdx], { bruto: _c2(arr[yaIdx].bruto, bruto), retencion: _c2(arr[yaIdx].retencion, retencion), ss: _c2(arr[yaIdx].ss, ss), updatedAt: _rentaAhora });
+    if (typeof showToast === 'function') showToast('💼 Nómina de ' + mes.toLowerCase() + (modo === 'sumar' ? ' sumada' : ' sustituida'), 'success');
   } else {
     arr.push({ mes: mes, bruto: bruto, retencion: retencion, ss: ss, updatedAt: _rentaAhora });
   }
@@ -32758,8 +32782,10 @@ function renta_renderGastos() {
   var pisos = rgas_pisosPatricio();
   var D = null; try { D = renta_calcPrevisionDatos(Y === new Date().getFullYear()); } catch (e) {}
   var vacio = {}; ((D && D.pisos) || []).forEach(function(p) { if (p.diasAlq === 0) vacio[p.ref] = true; });
-  var grp = 'font-size:12px;font-weight:700;display:flex;justify-content:space-between;margin:12px 0 2px;letter-spacing:.5px;';
-  var html = '', total = 0;
+  var grp = 'font-size:12px;font-weight:700;display:flex;justify-content:space-between;align-items:flex-end;gap:8px;margin:12px 0 2px;letter-spacing:.5px;';
+  // 29/12/2026 (Patry): sin total en la cabecera; el de cada piso dice qué es.
+  var cifra = function(v, vac) { return '<span style="text-align:right;white-space:nowrap;">' + fmtGlobal(v) + ' €<span style="display:block;font-size:10.5px;font-weight:400;letter-spacing:0;color:var(--text-secondary);">' + (vac ? 'no resta en ' : 'cuenta en ') + Y + '</span></span>'; };
+  var html = '';
   var sinPiso = rgas_sinPiso();
   if (sinPiso.length && rgas_esAdmin()) {
     html += '<div onclick="rgas_ordenarAbrir()" style="cursor:pointer;font-size:12px;color:var(--accent-amber);background:rgba(224,156,58,.08);border:1px solid rgba(224,156,58,.35);border-radius:9px;padding:8px 10px;margin-bottom:8px;text-align:center;">⚠️ ' + sinPiso.length + ' gasto' + (sinPiso.length === 1 ? '' : 's') + ' antiguo' + (sinPiso.length === 1 ? '' : 's') + ' sin piso · <b>pulsa para ordenarlos</b></div>';
@@ -32771,8 +32797,7 @@ function renta_renderGastos() {
     var sub = lista.reduce(function(s, g) { return s + rgas_deducible(g, Y); }, 0) + antes + mobAnt.reduce(function(s, x) { return s + x.amort; }, 0);
     if (!lista.length && !(antes > 0) && !mobAnt.length) return;
     var vac = !!vacio[ref];
-    if (!vac) total += sub;
-    html += '<div style="' + grp + 'color:' + (vac ? 'var(--text-secondary)' : 'var(--accent-green)') + ';"><span>' + sib_esc(rgas_nombrePiso(ref)) + '</span><span>' + fmtGlobal(sub) + ' €</span></div>';
+    html += '<div style="' + grp + 'color:' + (vac ? 'var(--text-secondary)' : 'var(--accent-green)') + ';"><span>' + sib_esc(rgas_nombrePiso(ref)) + '</span>' + cifra(sub, vac) + '</div>';
     lista.forEach(function(g) { html += rgas_filaHtml(g, Y); });
     mobAnt.forEach(function(x) { html += rgas_filaHtml(x.g, x.anio, { anioRenta: Y }); });
     if (antes > 0) html += '<div style="display:flex;gap:8px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,0.05);font-size:12.5px;opacity:.7;font-style:italic;"><span style="color:var(--text-secondary);width:40px;font-size:11.5px;">' + Y + '</span><span style="flex:1;">Total apuntado antes <span style="font-size:10.5px;">(ficha del piso)</span></span><span style="font-weight:700;white-space:nowrap;">' + fmtGlobal(antes) + ' €</span></div>';
@@ -32781,15 +32806,15 @@ function renta_renderGastos() {
   // Varios pisos
   var varios = gastos.filter(function(g) { return g.ref === RGAS_VARIOS && g.categoria !== RENTA_CAT_GASTO_VENTA; });
   if (varios.length) {
-    var sv = varios.reduce(function(s, g) { return s + rgas_deducible(g, Y); }, 0); total += sv;
-    html += '<div style="' + grp + 'color:var(--accent-green);"><span>Varios pisos</span><span>' + fmtGlobal(sv) + ' €</span></div>';
-    varios.forEach(function(g) { html += rgas_filaHtml(g, Y, { sub: (rgas_esMueble(g) ? rgas_subMueble(g, Y) : (g.categoria || '')) + ' · se reparte entre los pisos alquilados' }); });
+    var sv = varios.reduce(function(s, g) { return s + rgas_deducible(g, Y); }, 0);
+    html += '<div style="' + grp + 'color:var(--accent-green);"><span>Varios pisos</span>' + cifra(sv) + '</div>';
+    varios.forEach(function(g) { html += rgas_filaHtml(g, Y, { sub: (rgas_esMueble(g) ? '' : (g.categoria || '') + ' · ') + 'se reparte entre los pisos alquilados' }); });
   }
   // Antiguos sin piso (hasta que se ordenen)
   var sp = gastos.filter(function(g) { return !g.ref && g.categoria !== RENTA_CAT_GASTO_VENTA; });
   if (sp.length) {
-    var ss = sp.reduce(function(s, g) { return s + rgas_deducible(g, Y); }, 0); total += ss;
-    html += '<div style="' + grp + 'color:var(--accent-amber);"><span>Sin piso (por ordenar)</span><span>' + fmtGlobal(ss) + ' €</span></div>';
+    var ss = sp.reduce(function(s, g) { return s + rgas_deducible(g, Y); }, 0);
+    html += '<div style="' + grp + 'color:var(--accent-amber);"><span>Sin piso (por ordenar)</span>' + cifra(ss) + '</div>';
     sp.forEach(function(g) { html += rgas_filaHtml(g, Y); });
   }
   if (!html) html = '<div style="font-size:12px;color:var(--text-secondary);padding:4px 0 8px;text-align:center;">Sin gastos apuntados en ' + Y + '.<br>Se apuntan en la ficha de cada piso (pestaña Gastos) o con el botón de abajo.</div>';
@@ -32808,7 +32833,6 @@ function renta_renderGastos() {
     html += '<div style="font-size:11px;color:var(--text-secondary);text-align:center;margin-top:6px;">Restan de la ganancia de la venta, no del alquiler. Se cambian en la ficha del piso (✎ → Resultado de la venta).</div></div>';
   });
   cont.innerHTML = html;
-  document.getElementById('renta-total-gastos').textContent = fmtGlobal(total) + ' €';
   gastos.forEach(function(g) { if (g.fotoUrl) _precargarBlobDrive(g.fotoUrl); });
 }
 
@@ -32849,18 +32873,37 @@ function rgas_sinPiso() {
   return res;
 }
 function rgas_fecha(f) { var p = String(f || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] : (f || ''); }
+// 29/12/2026 (Patry): ✕ a la izquierda y ✎ a la derecha. Lo que se amortiza
+// (muebles y electrodomésticos) enseña a la derecha lo que cuenta ese año, lo
+// pagado debajo del nombre, y una barra con lo amortizado y lo que queda.
 function rgas_filaHtml(g, anio, o) {
   o = o || {};
   var id = rgas_id(g).replace(/'/g, "\\'"), adm = rgas_esAdmin() && !o.soloVer;
   var foto = g.fotoUrl ? ' <a href="' + g.fotoUrl + '" target="_blank" style="color:#5b8dee;font-size:11px;">📎 ver</a>'
     + ' <button onclick="rgas_compartir(' + anio + ',\'' + id + '\')" title="Compartir" style="background:none;border:none;color:#5b8dee;font-size:11px;cursor:pointer;padding:0;display:inline-flex;align-items:center;gap:3px;vertical-align:middle;">' + _svgCompartir(12) + '</button>' : '';
-  return '<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,0.05);font-size:12.5px;' + (o.gris ? 'opacity:.6;' : '') + '">'
-    + (adm ? '<span onclick="rgas_editar(' + anio + ',\'' + id + '\')" style="color:#5b8dee;font-size:14px;width:18px;text-align:center;cursor:pointer;flex-shrink:0;">✎</span>' : '')
+  var mu = rgas_esMueble(g), Y = o.anioRenta || anio, imp = numES(g.importe) || 0;
+  var sub = mu ? ('Pagado: ' + fmtGlobal(imp) + ' €' + (parseInt(String(g.fecha || '').slice(0, 4), 10) < Y ? ' en ' + String(g.fecha).slice(0, 4) : '') + (o.sub ? ' · ' + o.sub : '')) : (o.sub || g.categoria || '');
+  return '<div style="padding:7px 0;border-bottom:1px solid rgba(255,255,255,0.05);font-size:12.5px;' + (o.gris ? 'opacity:.6;' : '') + '"><div style="display:flex;align-items:center;gap:8px;">'
+    + (adm ? '<span onclick="rgas_borrar(' + anio + ',\'' + id + '\')" title="Borrar" style="color:#e57373;font-size:14px;width:18px;text-align:center;cursor:pointer;flex-shrink:0;">✕</span>' : '')
     + '<span style="color:var(--text-secondary);width:40px;font-size:11.5px;flex-shrink:0;">' + rgas_fecha(g.fecha) + '</span>'
-    + '<span style="flex:1;min-width:0;color:var(--silver-bright);">' + sib_esc(g.concepto || '') + foto + '<span style="display:block;color:var(--text-secondary);font-size:10.5px;">' + sib_esc(o.sub || (rgas_esMueble(g) ? rgas_subMueble(g, o.anioRenta || anio) : (g.categoria || ''))) + '</span></span>'
-    + '<span style="font-weight:700;white-space:nowrap;color:var(--silver-bright);">' + fmtGlobal(numES(g.importe)) + ' €</span>'
-    + (adm ? '<span onclick="rgas_borrar(' + anio + ',\'' + id + '\')" style="color:#e57373;font-size:13px;width:18px;text-align:center;cursor:pointer;flex-shrink:0;">✕</span>' : '')
-    + '</div>';
+    + '<span style="flex:1;min-width:0;color:var(--silver-bright);">' + sib_esc(g.concepto || '') + foto + '<span style="display:block;color:var(--text-secondary);font-size:10.5px;">' + sib_esc(sub) + '</span></span>'
+    + '<span style="font-weight:700;white-space:nowrap;color:var(--silver-bright);text-align:right;">' + fmtGlobal(mu ? rgas_amortMueble(g, Y) : imp) + ' €' + (mu ? '<span style="display:block;font-size:10.5px;font-weight:400;color:var(--text-secondary);">cuenta en ' + Y + '</span>' : '') + '</span>'
+    + (adm ? '<span onclick="rgas_editar(' + anio + ',\'' + id + '\')" title="Editar" style="color:#5b8dee;font-size:15px;width:18px;text-align:center;cursor:pointer;flex-shrink:0;">✎</span>' : '')
+    + '</div>' + (mu ? rgas_htmlAmort(g, Y) : '') + '</div>';
+}
+function rgas_htmlAmort(g, Y) {
+  var imp = numES(g.importe) || 0, a0 = parseInt(String(g.fecha || '').slice(0, 4), 10);
+  if (!(imp > 0) || !a0) return '<div style="font-size:11px;color:var(--accent-amber);text-align:center;margin-top:5px;">Falta la fecha de compra o el importe: sin eso no se puede amortizar</div>';
+  var acum = 0; for (var a = a0; a <= Y; a++) acum += rgas_amortMueble(g, a);
+  acum = Math.min(imp, Math.round(acum * 100) / 100);
+  var pct = acum / imp * 100, dias = rgas_diasMueble(g, Y), ent = dias >= renta_diasDelAnio(Y);
+  var txt = 'Los muebles y electrodomésticos no se restan de golpe: Hacienda los reparte en 10 años (' + fmtGlobal(imp * RENTA_MOB_PCT) + ' € al año). En ' + Y + ' '
+    + (ent ? 'cuenta el año completo.' : (Y === a0 ? 'solo cuentan los ' + dias + ' días desde la compra.' : 'cuentan los últimos ' + dias + ' días.'));
+  return '<div style="margin:7px 0 2px;">'
+    + '<div style="text-align:center;"><span style="display:inline-block;background:rgba(212,175,55,.14);border:1px solid rgba(212,175,55,.4);color:var(--accent-gold);border-radius:7px;padding:2px 9px;font-size:11px;">Amortización · mobiliario 10 % al año</span></div>'
+    + '<div style="height:7px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:8px;"><i style="display:block;height:100%;width:' + pct.toFixed(2) + '%;min-width:4px;background:var(--accent-gold);"></i></div>'
+    + '<div style="display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--text-secondary);margin-top:3px;"><span>Llevas ' + fmtGlobal(acum) + ' € de ' + fmtGlobal(imp) + ' €</span><span>Quedan ' + fmtGlobal(Math.max(0, imp - acum)) + ' €</span></div>'
+    + '<div style="background:rgba(91,141,238,.08);border-radius:8px;padding:7px 10px;margin-top:7px;font-size:11.5px;line-height:1.45;color:var(--silver-dim);">' + txt + '</div></div>';
 }
 function rgas_compartir(anio, id) { var b = rgas_buscar(anio, id); if (b && b.arr[b.i].fotoUrl) compartirArchivoDrive(b.arr[b.i].fotoUrl, b.arr[b.i].concepto || 'gasto'); }
 function rgas_refrescar() {
@@ -32901,11 +32944,11 @@ function rgas_htmlFicha(inm, idx, anio) {
   mobAntF.forEach(function(x) { h += rgas_filaHtml(x.g, x.anio, { anioRenta: anio }); });
   if (antes > 0) {
     h += '<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,0.05);font-size:12.5px;opacity:.7;font-style:italic;">'
-      + (rgas_esAdmin() ? '<span onclick="sib_editarGastos()" style="color:#5b8dee;font-size:14px;width:18px;text-align:center;cursor:pointer;">✎</span>' : '')
+      + (rgas_esAdmin() ? '<span onclick="rgas_quitarAntes(' + idx + ',' + anio + ')" style="color:#e57373;font-size:13px;width:18px;text-align:center;cursor:pointer;">✕</span>' : '')
       + '<span style="color:var(--text-secondary);width:40px;font-size:11.5px;">' + anio + '</span>'
       + '<span style="flex:1;color:var(--silver-bright);">Total apuntado antes<span style="display:block;color:var(--text-secondary);font-size:10.5px;">Importe que ya tenías (sin detalle)</span></span>'
       + '<span style="font-weight:700;white-space:nowrap;">' + fmtGlobal(antes) + ' €</span>'
-      + (rgas_esAdmin() ? '<span onclick="rgas_quitarAntes(' + idx + ',' + anio + ')" style="color:#e57373;font-size:13px;width:18px;text-align:center;cursor:pointer;">✕</span>' : '')
+      + (rgas_esAdmin() ? '<span onclick="sib_editarGastos()" style="color:#5b8dee;font-size:14px;width:18px;text-align:center;cursor:pointer;">✎</span>' : '')
       + '</div>';
   }
   if (!lista.length && !(antes > 0) && !mobAntF.length) h += '<div style="font-size:12px;color:var(--text-secondary);text-align:center;padding:4px 0 6px;">Sin gastos apuntados en ' + anio + '.</div>';
@@ -33318,17 +33361,16 @@ function ingotros_htmlLista(arr) {
   var html = '';
   for (var i = 0; i < arr.length; i++) {
     var it = arr[i];
-    // PUNTO 243 (05/10/2026): editar ✎ a la izquierda del nombre y borrar ✕
-    // a la derecha del importe — antes iban juntos y era fácil equivocarse.
+    // 29/12/2026 (Patry): borrar ✕ a la izquierda y editar ✎ a la derecha, como en toda la app.
     html += '<div style="background:rgba(255,255,255,0.04);border-radius:10px;padding:10px 12px 10px 6px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">'
       + '<div style="display:flex;align-items:center;gap:6px;min-width:0;">'
-      + '<button onclick="ingotros_editar(\'' + it.id + '\')" style="background:none;border:none;color:var(--text-secondary);font-size:15px;cursor:pointer;padding:4px 6px;">✎</button>'
+      + '<button onclick="ingotros_borrar(\'' + it.id + '\')" style="background:none;border:none;color:#e07070;font-size:16px;cursor:pointer;padding:4px 6px;">✕</button>'
       + '<div><div style="font-size:13px;font-weight:700;color:var(--silver-bright);">' + notas_esc(it.concepto)
       + (it.declaraIrpf ? ' <span style="font-size:9px;font-weight:700;color:#5b8dee;background:rgba(91,141,238,0.15);border-radius:4px;padding:2px 5px;vertical-align:middle;">IRPF</span>' : '') + '</div>'
       + '<div style="font-size:11px;color:var(--text-secondary);">' + (it.fecha || '') + '</div></div></div>'
       + '<div style="display:flex;align-items:center;gap:10px;">'
       + '<div style="font-size:13px;font-weight:700;color:var(--accent-green);">+' + ingotros_fmt2(it.importe) + ' €</div>'
-      + '<button onclick="ingotros_borrar(\'' + it.id + '\')" style="background:none;border:none;color:#e07070;font-size:16px;cursor:pointer;padding:4px 2px;">✕</button>'
+      + '<button onclick="ingotros_editar(\'' + it.id + '\')" style="background:none;border:none;color:#5b8dee;font-size:15px;cursor:pointer;padding:4px 2px;">✎</button>'
       + '</div></div>';
   }
   return html;
@@ -33445,6 +33487,14 @@ function ingotros_totalAnioDeclarable(year) {
 var RENTA_MESES_NOM = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 // 02/11/2026: factor de cada mes sobre la nómina base (calendario fijo de Patry)
 var RENTA_NOM_FACTOR = [1, 1, 2, 1, 1, 1, 2, 1, 1.5, 1, 1, 1.5];
+// 29/12/2026 (Patry): a veces la paga extra se cobra antes que la nómina. Un mes
+// con paga extra guardado con la cuota de autónomo a 0 es "solo la extra": la
+// nómina de ese mes sigue pendiente (recordatorios, mes propuesto y previsión).
+function renta_nomSoloExtra(n) {
+  if (!n || n.deleted) return false;
+  var i = RENTA_MESES_NOMBRE.indexOf(n.mes);
+  return i >= 0 && RENTA_NOM_FACTOR[i] > 1 && (numES(n.bruto) || 0) > 0 && !((numES(n.ss) || 0) > 0);
+}
 var RENTA_CAT_GASTO_VENTA = 'Gasto de venta de inmueble';
 // 24/11/2026 (Patry): MOBILIARIO / ELECTRODOMÉSTICOS (frigo, lavadora, sofá…).
 // No se deduce entero el año de compra: se amortiza un 10 % al año desde la
@@ -33453,14 +33503,16 @@ var RENTA_CAT_GASTO_VENTA = 'Gasto de venta de inmueble';
 var RENTA_CAT_MOBILIARIO = 'Mobiliario / electrodomésticos';
 var RENTA_MOB_PCT = 0.10;
 // Amortización de un mueble en un año (año completo, antes de los días alquilados).
-function rgas_amortMueble(g, anio) {
+function rgas_diasMueble(g, anio) {
   var m = /^(\d{4})-(\d{2})-(\d{2})/.exec((g && g.fecha) || ''); if (!m) return 0;
-  var imp = numES(g.importe) || 0; if (imp <= 0) return 0;
   var ini = new Date(+m[1], +m[2] - 1, +m[3], 12), fin = new Date(+m[1] + 10, +m[2] - 1, +m[3], 12);
   var a0 = new Date(anio, 0, 1, 12), a1 = new Date(anio + 1, 0, 1, 12);
   var desde = ini > a0 ? ini : a0, hasta = fin < a1 ? fin : a1;
-  var dias = Math.round((hasta - desde) / 86400000); if (dias <= 0) return 0;
-  return imp * RENTA_MOB_PCT * dias / renta_diasDelAnio(anio);
+  return Math.max(0, Math.round((hasta - desde) / 86400000));
+}
+function rgas_amortMueble(g, anio) {
+  var imp = numES(g && g.importe) || 0; if (imp <= 0) return 0;
+  return imp * RENTA_MOB_PCT * rgas_diasMueble(g, anio) / renta_diasDelAnio(anio);
 }
 // Muebles que amortizan en un año: comprados ese año o en los 10 anteriores.
 // ref: un piso, RGAS_VARIOS, '' (sin piso) o null (todos).
@@ -33476,10 +33528,6 @@ function rgas_muebles(anio, ref) {
 function rgas_esMueble(g) { return !!g && g.categoria === RENTA_CAT_MOBILIARIO; }
 // Lo que cuenta en la Renta del año (mueble → su amortización; resto → importe).
 function rgas_deducible(g, anio) { return rgas_esMueble(g) ? rgas_amortMueble(g, anio) : (numES(g.importe) || 0); }
-function rgas_subMueble(g, anio) {
-  var a = parseInt(String(g.fecha || '').slice(0, 4), 10) || anio;
-  return '🪑 Mobiliario' + (a < anio ? ' comprado en ' + a : '') + ' · se amortiza 10 %/año · en ' + anio + ' cuenta ' + fmtGlobal(rgas_amortMueble(g, anio)) + ' €';
-}
 // ── 08/11/2026: REVISIÓN DE LA RENTA CON PATRY (comparada con su Renta 2025) ──
 // Escala general del IRPF: estatal + autonómica de la Región de Murcia, ya
 // sumadas (tipo total de cada tramo).
@@ -33597,14 +33645,15 @@ function renta_calcPrevisionDatos(proy) {
   var nominas = renta_getNominas();
   // "ssTrabajo" = cuota de autónomo (ver PUNTO 126).
   var brutoTrabajo = 0, retencionAcum = 0, ssTrabajo = 0;
-  var nReg = 0, brutoReg = 0, retReg = 0, ssReg = 0, ultimoMes = 0, extraJun = null, extraDic = null;
+  var nReg = 0, brutoReg = 0, retReg = 0, ssReg = 0, ultimoMes = 0, extraJun = null, extraDic = null, soloExtra = {};
   for (var ni = 0; ni < nominas.length; ni++) {
     var nm = nominas[ni];
     if (!nm || nm.deleted) continue;
     var b = parseFloat(nm.bruto) || 0, r = parseFloat(nm.retencion) || 0, ss = parseFloat(nm.ss) || 0;
     brutoTrabajo += b; retencionAcum += r; ssTrabajo += ss;
     var im = RENTA_MESES_NOM.indexOf(nm.mes);
-    if (im >= 0) { nReg++; brutoReg += b; retReg += r; ssReg += ss; if (im + 1 > ultimoMes) ultimoMes = im + 1; }
+    if (im >= 0 && renta_nomSoloExtra(nm)) { soloExtra[im] = { b: b, r: r }; } // 29/12/2026: su nómina sigue pendiente
+    else if (im >= 0) { nReg++; brutoReg += b; retReg += r; ssReg += ss; if (im + 1 > ultimoMes) ultimoMes = im + 1; }
     else if (nm.mes === 'Extra junio') extraJun = nm;
     else if (nm.mes === 'Extra diciembre') extraDic = nm;
   }
@@ -33621,7 +33670,8 @@ function renta_calcPrevisionDatos(proy) {
     var ssMes = nUlt ? numES(nUlt.ss) : ssReg / nReg;
     for (var mF = ultimoMes; mF < 12; mF++) {
       var bF = base * (RENTA_NOM_FACTOR[mF] || 1);
-      brutoTrabajo += bF; retencionAcum += bF * pctRet; ssTrabajo += ssMes;
+      var yaE = soloExtra[mF] || { b: 0, r: 0 };
+      brutoTrabajo += Math.max(0, bF - yaE.b); retencionAcum += Math.max(0, bF * pctRet - yaE.r); ssTrabajo += ssMes;
     }
   }
 
