@@ -1214,6 +1214,8 @@ html body .header-back.header-back, html body .back-btn.back-btn{color:var(--syn
 /* 04/12/2026 (Patry): en el iPhone los campos de fecha se salían del recuadro y la fecha no salía centrada */
 input[type="date"]{-webkit-appearance:none;appearance:none;max-width:100%;min-width:0;}
 input[type="date"]::-webkit-date-and-time-value{text-align:center;}
+/* 29/12/2026 (Patry): en el iPhone un campo de fecha VACÍO se encogía en altura; se reserva siempre una línea de texto. */
+input[type="date"]::-webkit-date-and-time-value,input[type="month"]::-webkit-date-and-time-value,input[type="time"]::-webkit-date-and-time-value,input[type="datetime-local"]::-webkit-date-and-time-value{min-height:1.28em;min-height:1lh;}
 /* desplegable centrado de verdad: flecha propia y el mismo margen a los dos lados */
 select.sel-centrado{-webkit-appearance:none;appearance:none;padding-left:34px !important;padding-right:34px !important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5l3-3 3 3M3 7.5l3 3 3-3' fill='none' stroke='%23aab3c8' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E") !important;background-repeat:no-repeat !important;background-position:right 12px center !important;}
 .resumen-title{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--silver-dim);margin-bottom:12px;}
@@ -2338,7 +2340,7 @@ window.addEventListener('online', _flushOutbox);
 // desaparezca en silencio. También muestra la versión del archivo que está
 // ejecutando ese aparato en ese momento, para poder descartar que un
 // aparato esté sirviendo una copia vieja guardada en caché.
-const BUILD_ID = '261229_02';
+const BUILD_ID = '261229_03';
 window.BUILD_ID = BUILD_ID;
 let _authOk = null; // null = comprobando todavía, true/false = resultado ya conocido
 let _authError = '';
