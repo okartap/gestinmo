@@ -2340,7 +2340,7 @@ window.addEventListener('online', _flushOutbox);
 // desaparezca en silencio. También muestra la versión del archivo que está
 // ejecutando ese aparato en ese momento, para poder descartar que un
 // aparato esté sirviendo una copia vieja guardada en caché.
-const BUILD_ID = '261230_02';
+const BUILD_ID = '261230_03';
 window.BUILD_ID = BUILD_ID;
 let _authOk = null; // null = comprobando todavía, true/false = resultado ya conocido
 let _authError = '';
@@ -7392,7 +7392,7 @@ con editar/borrar en cada línea. -->
   </div>
 </header>
 
-<div class="main" id="cli-main-wrap" style="padding-top:64px;padding-bottom:80px;">
+<div class="main" id="cli-main-wrap" style="padding-top:16px;padding-bottom:80px;">
   <!-- Pestañas -->
   <div class="main-tabs" style="margin-bottom:12px;">
     <div class="mtab active" id="cli-tab-activos" onclick="cli_setTab('activos')">Activos</div>
@@ -7578,12 +7578,12 @@ con editar/borrar en cada línea. -->
   </div>
 </header>
 
-<div class="main" style="padding-top:64px;padding-bottom:80px;">
+<div class="main" style="padding-top:16px;padding-bottom:80px;">
 
   <!-- Selector de año -->
   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
     <button onclick="renta_anioAnterior()" style="background:var(--navy-mid);border:1px solid var(--border);border-radius:10px;color:var(--silver-bright);font-size:20px;width:40px;height:40px;cursor:pointer;">‹</button>
-    <div style="font-family:'Rajdhani',sans-serif;font-size:22px;font-weight:700;color:var(--silver-bright);letter-spacing:2px;" id="renta-anio-label">2025</div>
+    <div style="font-family:'Rajdhani',sans-serif;font-size:32px;line-height:1;font-weight:700;color:var(--silver-bright);letter-spacing:2px;" id="renta-anio-label">2025</div>
     <button onclick="renta_anioSiguiente()" style="background:var(--navy-mid);border:1px solid var(--border);border-radius:10px;color:var(--silver-bright);font-size:20px;width:40px;height:40px;cursor:pointer;">›</button>
   </div>
 
