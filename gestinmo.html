@@ -2340,7 +2340,7 @@ window.addEventListener('online', _flushOutbox);
 // desaparezca en silencio. También muestra la versión del archivo que está
 // ejecutando ese aparato en ese momento, para poder descartar que un
 // aparato esté sirviendo una copia vieja guardada en caché.
-const BUILD_ID = '261230_01';
+const BUILD_ID = '261230_02';
 window.BUILD_ID = BUILD_ID;
 let _authOk = null; // null = comprobando todavía, true/false = resultado ya conocido
 let _authError = '';
@@ -7787,28 +7787,33 @@ con editar/borrar en cada línea. -->
       <select id="renta-nom-mes" onchange="renta_nomCambiaMes()" style="width:100%;background:var(--navy-mid);border:1px solid var(--border);border-radius:10px;color:var(--silver-bright);font-family:'Rajdhani',sans-serif;font-size:14px;padding:10px 12px;box-sizing:border-box;text-align:center;text-align-last:center;"></select>
       <div id="renta-nom-anio-aviso" style="display:none;font-size:11.5px;font-weight:700;color:var(--accent-amber);text-align:center;margin-top:5px;"></div>
     </div>
-    <div style="margin-bottom:12px;">
-      <div style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;letter-spacing:.5px;text-align:center;">SALARIO BRUTO (€)</div>
-      <input id="renta-nom-bruto" type="text" inputmode="decimal" onfocus="focusInputEl(this)" onblur="fmtInputEl(this)" style="width:100%;background:var(--navy-mid);border:1px solid var(--border);border-radius:10px;color:var(--silver-bright);font-family:'Rajdhani',sans-serif;font-size:14px;padding:10px 12px;box-sizing:border-box;text-align:center;">
+    <!-- 30/12/2026 (Patry): en los meses con paga extra, la nómina y la extra van en
+         bloques separados. "ss" es la cuota de autónomo (nombre interno antiguo). -->
+    <div id="renta-nom-bloque-normal" style="margin-bottom:14px;">
+      <div id="renta-nom-tit-normal" style="display:none;font-size:13px;font-weight:700;letter-spacing:.5px;color:#8fb2ff;text-align:center;margin-bottom:8px;">NÓMINA NORMAL</div>
+      <div id="renta-nom-grid" style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-bottom:12px;">
+        <div><div id="renta-nom-lab-bruto" style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;letter-spacing:.5px;text-align:center;">SALARIO BRUTO (€)</div><input id="renta-nom-bruto" type="text" inputmode="decimal" oninput="renta_nomPintarTotal()" onfocus="focusInputEl(this)" onblur="fmtInputEl(this)" style="width:100%;background:var(--navy-mid);border:1px solid var(--border);border-radius:10px;color:var(--silver-bright);font-family:'Rajdhani',sans-serif;font-size:14px;padding:10px 12px;box-sizing:border-box;text-align:center;"></div>
+        <div><div id="renta-nom-lab-ret" style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;letter-spacing:.5px;text-align:center;">RETENCIÓN IRPF (€)</div><input id="renta-nom-retencion" type="text" inputmode="decimal" oninput="renta_nomPintarTotal()" onfocus="focusInputEl(this)" onblur="fmtInputEl(this)" style="width:100%;background:var(--navy-mid);border:1px solid var(--border);border-radius:10px;color:var(--silver-bright);font-family:'Rajdhani',sans-serif;font-size:14px;padding:10px 12px;box-sizing:border-box;text-align:center;"></div>
+      </div>
+      <div id="renta-nom-lab-ss" style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;letter-spacing:.5px;text-align:center;">CUOTA DE AUTÓNOMO (€)</div><input id="renta-nom-ss" type="text" inputmode="decimal" oninput="renta_nomPintarTotal()" onfocus="focusInputEl(this)" onblur="fmtInputEl(this)" style="width:100%;background:var(--navy-mid);border:1px solid var(--border);border-radius:10px;color:var(--silver-bright);font-family:'Rajdhani',sans-serif;font-size:14px;padding:10px 12px;box-sizing:border-box;text-align:center;">
     </div>
-    <div style="margin-bottom:12px;">
-      <div style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;letter-spacing:.5px;text-align:center;">RETENCIÓN IRPF (€)</div>
-      <input id="renta-nom-retencion" type="text" inputmode="decimal" onfocus="focusInputEl(this)" onblur="fmtInputEl(this)" style="width:100%;background:var(--navy-mid);border:1px solid var(--border);border-radius:10px;color:var(--silver-bright);font-family:'Rajdhani',sans-serif;font-size:14px;padding:10px 12px;box-sizing:border-box;text-align:center;">
+    <div id="renta-nom-bloque-extra" style="display:none;border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:14px;">
+      <div style="font-size:13px;font-weight:700;letter-spacing:.5px;color:var(--accent-amber);text-align:center;margin-bottom:8px;">PAGA EXTRA</div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;">
+        <div><div id="renta-nom-lab-exb" style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;letter-spacing:.5px;text-align:center;">BRUTO (€)</div><input id="renta-nom-ex-bruto" type="text" inputmode="decimal" oninput="renta_nomPintarTotal()" onfocus="focusInputEl(this)" onblur="fmtInputEl(this)" style="width:100%;background:var(--navy-mid);border:1px solid var(--border);border-radius:10px;color:var(--silver-bright);font-family:'Rajdhani',sans-serif;font-size:14px;padding:10px 12px;box-sizing:border-box;text-align:center;"></div>
+        <div><div id="renta-nom-lab-exr" style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;letter-spacing:.5px;text-align:center;">IRPF (€)</div><input id="renta-nom-ex-ret" type="text" inputmode="decimal" oninput="renta_nomPintarTotal()" onfocus="focusInputEl(this)" onblur="fmtInputEl(this)" style="width:100%;background:var(--navy-mid);border:1px solid var(--border);border-radius:10px;color:var(--silver-bright);font-family:'Rajdhani',sans-serif;font-size:14px;padding:10px 12px;box-sizing:border-box;text-align:center;"></div>
+      </div>
+      <div style="font-size:11.5px;color:var(--text-secondary);text-align:center;margin-top:8px;line-height:1.4;">Si aún no has cobrado una de las dos, déjala en blanco.</div>
     </div>
-    <div style="margin-bottom:20px;">
-      <!-- PUNTO 126 (06/09/2026): este campo se llamaba "Seguridad Social" —
-           a petición tuya, pasa a ser "Cuota de autónomo" (como CEO de
-           Patrimer con nómina, no usabas el campo de SS de un empleado, así
-           que se reaprovecha para tu cuota RETA en vez de crear uno nuevo).
-           El id y el nombre interno del dato (ss) se mantienen igual para no
-           romper nada de lo que ya tengas guardado. -->
-      <div style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;letter-spacing:.5px;text-align:center;">CUOTA DE AUTÓNOMO (€)</div>
-      <input id="renta-nom-ss" type="text" inputmode="decimal" onfocus="focusInputEl(this)" onblur="fmtInputEl(this)" style="width:100%;background:var(--navy-mid);border:1px solid var(--border);border-radius:10px;color:var(--silver-bright);font-family:'Rajdhani',sans-serif;font-size:14px;padding:10px 12px;box-sizing:border-box;text-align:center;">
-      <div style="font-size:11.5px;color:var(--text-secondary);text-align:center;margin-top:6px;line-height:1.4;">Si solo es la paga extra, deja el autónomo a 0: se paga una vez al mes.</div>
-    </div>
+    <div id="renta-nom-total" style="display:none;font-size:13px;color:var(--text-secondary);text-align:center;margin-bottom:14px;"></div>
     <button onclick="renta_guardarNomina()" style="width:100%;background:#5b8dee;border:none;border-radius:12px;color:#fff;font-family:'Rajdhani',sans-serif;font-size:15px;font-weight:700;letter-spacing:1px;padding:14px;cursor:pointer;margin-bottom:10px;">GUARDAR</button>
     <button onclick="renta_cerrarModalNomina()" style="width:100%;background:var(--navy-mid);border:1px solid var(--border);border-radius:12px;color:var(--silver-dim);font-family:'Rajdhani',sans-serif;font-size:14px;padding:12px;cursor:pointer;">Cancelar</button>
   </div>
+</div>
+
+<!-- MODAL RENTA: RESUMEN DE LA NÓMINA DE UN MES (30/12/2026) -->
+<div id="renta-modal-nomres" onclick="if(event.target===this)renta_nomCerrarResumen()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:10000;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;">
+  <div id="renta-nomres-caja" style="background:var(--navy-dark);border:1px solid var(--border);border-radius:20px;padding:20px 18px;width:100%;max-width:420px;box-sizing:border-box;max-height:100%;overflow-y:auto;text-align:center;"></div>
 </div>
 
 <!-- MODAL RENTA: GASTO CON FACTURA -->
@@ -31749,9 +31754,9 @@ function renta_renderNominas() {
     // iban pegados y era fácil borrar por error), con el texto centrado.
     html += '<div style="background:rgba(255,255,255,0.04);border-radius:10px;padding:10px 12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;">'
       + '<button onclick="renta_borrarNomina(' + i + ')" title="Borrar" style="background:none;border:none;color:#e07070;font-size:16px;cursor:pointer;flex-shrink:0;">✕</button>'
-      + '<div style="flex:1;text-align:center;"><div style="font-size:13px;font-weight:700;color:var(--silver-bright);">' + n.mes + '</div>'
+      + '<div role="button" tabindex="0" onclick="renta_nomResumen(' + i + ')" style="flex:1;text-align:center;cursor:pointer;"><div style="font-size:13px;font-weight:700;color:var(--silver-bright);">' + n.mes + '</div>'
       + '<div style="font-size:11px;color:var(--text-secondary);">Bruto: ' + fmtGlobal(n.bruto) + '€ · IRPF: ' + fmtGlobal(n.retencion) + '€ · Autónomo: ' + fmtGlobal(n.ss) + '€</div>'
-      + (renta_nomSoloExtra(n) ? '<div style="font-size:11px;color:var(--accent-amber);">Solo paga extra</div><button onclick="renta_nomAnadirMes(\'' + n.mes + '\')" style="margin-top:6px;background:rgba(91,141,238,0.15);border:1px dashed rgba(91,141,238,0.4);border-radius:9px;color:#5b8dee;font-family:\'Rajdhani\',sans-serif;font-size:12px;font-weight:600;padding:7px 12px;cursor:pointer;">+ Añadir la nómina de ' + n.mes.toLowerCase() + '</button>' : '') + '</div>'
+      + (renta_nomSoloExtra(n) ? '<div style="font-size:11px;color:var(--accent-amber);">Solo paga extra</div><button onclick="event.stopPropagation();renta_nomAnadirMes(\'' + n.mes + '\')" style="margin-top:6px;background:rgba(91,141,238,0.15);border:1px dashed rgba(91,141,238,0.4);border-radius:9px;color:#5b8dee;font-family:\'Rajdhani\',sans-serif;font-size:12px;font-weight:600;padding:7px 12px;cursor:pointer;">+ Añadir la nómina de ' + n.mes.toLowerCase() + '</button>' : '') + '</div>'
       + '<button onclick="renta_abrirModalNomina(' + i + ')" title="Editar" style="background:none;border:none;color:#5b8dee;font-size:15px;cursor:pointer;flex-shrink:0;">✎</button>'
       + '</div>';
   }
@@ -31778,6 +31783,70 @@ function renta_borrarNomina(idx) {
       renta_calcPrevision();
     } }
   ]);
+}
+
+// 30/12/2026 (Patry): cada mes guarda el TOTAL en bruto/retencion/ss (como siempre:
+// es lo que leen Renta, previsión, tesorería e informes) y, aparte, qué parte es la
+// paga extra (exB bruto, exR IRPF). En los meses guardados antes de hoy no está esa
+// parte: se deduce comparando con la nómina del mes sin extra más cercano (primero
+// hacia atrás). No se escribe nada hasta que se edita y guarda ese mes.
+function renta_nomPartes(n, lista) {
+  var c = function(v) { return Math.round((numES(v) || 0) * 100) / 100; }, r2 = function(v) { return Math.round(v * 100) / 100; };
+  var tB = c(n.bruto), tR = c(n.retencion), eB = 0, eR = 0;
+  if (n.exB !== undefined) { eB = c(n.exB); eR = c(n.exR); }
+  else if (renta_nomSoloExtra(n)) { eB = tB; eR = tR; }
+  else {
+    var im = RENTA_MESES_NOMBRE.indexOf(n.mes);
+    if (im >= 0 && RENTA_NOM_FACTOR[im] > 1) {
+      var porMes = {}; (lista || []).forEach(function(x) { if (x && !x.deleted) porMes[x.mes] = x; });
+      var ref = null, vale = function(k) { var x = porMes[RENTA_MESES_NOMBRE[k]]; return x && RENTA_NOM_FACTOR[k] === 1 && !(c(x.exB) > 0) && c(x.bruto) > 0 ? x : null; };
+      for (var a = im - 1; a >= 0 && !ref; a--) ref = vale(a);
+      for (var d = im + 1; d < 12 && !ref; d++) ref = vale(d);
+      if (ref && tB - c(ref.bruto) >= c(ref.bruto) * 0.3 && tR >= c(ref.retencion)) { eB = r2(tB - c(ref.bruto)); eR = r2(tR - c(ref.retencion)); }
+    }
+  }
+  return { nB: r2(tB - eB), nR: r2(tR - eR), eB: eB, eR: eR, tB: tB, tR: tR, ss: c(n.ss) };
+}
+function renta_nomCerrarResumen() { document.getElementById('renta-modal-nomres').style.display = 'none'; }
+function renta_nomResumen(idx) {
+  var arr = renta_getNominas(), n = arr[idx]; if (!n) return;
+  var p = renta_nomPartes(n, arr), f = function(v) { return fmtGlobal(v) + ' €'; };
+  var fila = function(t, v, col, linea) { return '<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;font-size:14px;' + (linea ? 'border-top:1px solid var(--border);margin-top:4px;padding-top:7px;font-weight:700;' : '') + '"><span style="color:var(--text-secondary);">' + t + '</span><span style="color:' + col + ';">' + v + '</span></div>'; };
+  var bloque = function(t, col, b, r) { return '<div style="background:var(--navy-mid);border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-top:12px;"><div style="font-size:14px;font-weight:700;color:' + col + ';margin-bottom:4px;">' + t + '</div>'
+    + fila('Bruto', f(b), 'var(--silver-bright)') + fila('IRPF', '− ' + f(r), '#e07070') + fila('Neto', f(b - r), 'var(--accent-green)', true) + '</div>'; };
+  var h = '<div style="font-size:18px;font-weight:700;letter-spacing:.5px;color:var(--silver-bright);">' + n.mes + ' ' + renta_anio + '</div>'
+    + '<div style="font-size:12px;color:var(--text-secondary);margin-top:8px;">Neto del mes</div>'
+    + '<div style="font-size:30px;font-weight:700;line-height:1.2;color:var(--accent-green);">' + f(p.tB - p.tR) + '</div>'
+    + (p.eB > 0 && p.nB > 0 ? '<div style="font-size:12px;color:var(--text-secondary);">Bruto ' + f(p.tB) + ' · IRPF ' + f(p.tR) + '</div>' : '');
+  if (p.nB > 0) h += bloque(p.eB > 0 ? 'Nómina normal' : 'Nómina', '#8fb2ff', p.nB, p.nR);
+  if (p.eB > 0) h += bloque('Paga extra', 'var(--accent-amber)', p.eB, p.eR);
+  if (!(p.nB > 0)) h += '<div style="font-size:12px;color:var(--text-secondary);margin-top:10px;">La nómina normal de este mes aún no está guardada.</div>';
+  if (p.ss > 0) h += '<div style="background:var(--navy-mid);border:1px solid var(--border);border-radius:12px;padding:8px 14px;margin-top:12px;">' + fila('Cuota de autónomo', f(p.ss), 'var(--silver-bright)') + '</div>';
+  h += '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px;">'
+    + '<button onclick="renta_nomCerrarResumen()" style="background:var(--navy-mid);border:1px solid var(--border);border-radius:12px;color:var(--silver-dim);font-family:\'Rajdhani\',sans-serif;font-size:14px;padding:12px;cursor:pointer;">Cerrar</button>'
+    + '<button onclick="renta_nomCerrarResumen();renta_abrirModalNomina(' + idx + ')" style="background:#5b8dee;border:none;border-radius:12px;color:#fff;font-family:\'Rajdhani\',sans-serif;font-size:14px;font-weight:700;padding:12px;cursor:pointer;">Editar</button></div>';
+  document.getElementById('renta-nomres-caja').innerHTML = h;
+  document.getElementById('renta-modal-nomres').style.display = 'flex';
+}
+function renta_nomHayBloqueExtra() {
+  var im = RENTA_MESES_NOMBRE.indexOf(document.getElementById('renta-nom-mes').value);
+  return (im >= 0 && RENTA_NOM_FACTOR[im] > 1) || (parseFmtGlobal(document.getElementById('renta-nom-ex-bruto').value) || 0) > 0;
+}
+function renta_nomPintarBloques() {
+  var ex = renta_nomHayBloqueExtra(), el = function(id) { return document.getElementById(id); };
+  el('renta-nom-bloque-extra').style.display = ex ? 'block' : 'none';
+  el('renta-nom-tit-normal').style.display = ex ? 'block' : 'none';
+  el('renta-nom-total').style.display = ex ? 'block' : 'none';
+  var bn = el('renta-nom-bloque-normal').style;
+  bn.border = ex ? '1px solid var(--border)' : 'none'; bn.borderRadius = '12px'; bn.padding = ex ? '12px' : '0';
+  el('renta-nom-grid').style.gridTemplateColumns = ex ? 'repeat(2,minmax(0,1fr))' : 'minmax(0,1fr)';
+  el('renta-nom-lab-bruto').textContent = ex ? 'BRUTO (€)' : 'SALARIO BRUTO (€)';
+  el('renta-nom-lab-ret').textContent = ex ? 'IRPF (€)' : 'RETENCIÓN IRPF (€)';
+  renta_nomPintarTotal();
+}
+function renta_nomPintarTotal() {
+  var v = function(id) { return parseFmtGlobal(document.getElementById(id).value) || 0; };
+  document.getElementById('renta-nom-total').innerHTML = 'Total bruto <b style="color:var(--accent-green);">' + fmtGlobal(v('renta-nom-bruto') + v('renta-nom-ex-bruto')) + ' €</b>';
 }
 
 // Modal nómina
@@ -31831,13 +31900,13 @@ var _nomProp = null;
 function renta_nomCambiaMes() {
   var sel = document.getElementById('renta-nom-mes');
   if (_nomProp && sel) _nomAnioDestino = (_nomProp.anio > renta_anio && sel.value !== _nomProp.mes) ? renta_anio : _nomProp.anio;
-  renta_nomPintarAviso();
+  renta_nomPintarAviso(); renta_nomPintarBloques();
 }
 // 30/12/2026 (Patry): desde la línea de la paga extra, meter la nómina de ese mes.
 function renta_nomAnadirMes(mes) {
   renta_abrirModalNomina();
   var sel = document.getElementById('renta-nom-mes'); if (sel) sel.value = mes;
-  _nomAnioDestino = renta_anio; _nomProp = null; renta_nomPintarAviso();
+  _nomAnioDestino = renta_anio; _nomProp = null; renta_nomPintarAviso(); renta_nomPintarBloques();
 }
 function renta_nomPintarAviso() {
   var av = document.getElementById('renta-nom-anio-aviso'); if (!av) return;
@@ -31870,13 +31939,20 @@ function renta_abrirModalNomina(idx) {
     var n = nEdit;
     if (n) {
       sel.value = n.mes;
-      document.getElementById('renta-nom-bruto').value = fmtGlobal(n.bruto);
-      document.getElementById('renta-nom-retencion').value = fmtGlobal(n.retencion);
-      document.getElementById('renta-nom-ss').value = fmtGlobal(n.ss);
+      var pt = renta_nomPartes(n, renta_getNominas()), solo = pt.eB > 0 && !(pt.nB > 0);
+      document.getElementById('renta-nom-bruto').value = solo ? '' : fmtGlobal(pt.nB);
+      document.getElementById('renta-nom-retencion').value = solo ? '' : fmtGlobal(pt.nR);
+      document.getElementById('renta-nom-ex-bruto').value = pt.eB > 0 ? fmtGlobal(pt.eB) : '';
+      document.getElementById('renta-nom-ex-ret').value = pt.eB > 0 ? fmtGlobal(pt.eR) : '';
+      // Solo la extra: se propone la cuota de siempre por si ahora se añade la nómina
+      // (si la nómina se deja en blanco, se guarda sin cuota).
+      document.getElementById('renta-nom-ss').value = fmtGlobal(solo ? (renta_ultimaCuotaAutonomo() || 0) : n.ss);
     }
     if (titEl) titEl.textContent = '💼 EDITAR NÓMINA';
   } else {
     renta_nomEditIdx = -1;
+    document.getElementById('renta-nom-ex-bruto').value = '';
+    document.getElementById('renta-nom-ex-ret').value = '';
     document.getElementById('renta-nom-bruto').value = '';
     document.getElementById('renta-nom-retencion').value = '';
     // PUNTO 223 (01/10/2026): la cuota de autónomo sale ya rellena con la
@@ -31885,6 +31961,7 @@ function renta_abrirModalNomina(idx) {
     document.getElementById('renta-nom-ss').value = ssUlt ? fmtGlobal(ssUlt) : '';
     if (titEl) titEl.textContent = '💼 AÑADIR NÓMINA';
   }
+  renta_nomPintarBloques();
 }
 // Cuota de autónomo de la última nómina guardada (este año; si aún no hay
 // ninguna, la del año anterior).
@@ -31917,7 +31994,16 @@ function renta_guardarNomina(modo) {
   var bruto = parseFmtGlobal(document.getElementById('renta-nom-bruto').value);
   var retencion = parseFmtGlobal(document.getElementById('renta-nom-retencion').value);
   var ss = parseFmtGlobal(document.getElementById('renta-nom-ss').value);
+  // 30/12/2026: bruto/retencion pasan a ser el total del mes; la extra, aparte
+  var _hayEx = renta_nomHayBloqueExtra(), _r2 = function(v) { return Math.round(v * 100) / 100; };
+  var exB = _hayEx ? _r2(parseFmtGlobal(document.getElementById('renta-nom-ex-bruto').value) || 0) : 0;
+  var exR = _hayEx ? _r2(parseFmtGlobal(document.getElementById('renta-nom-ex-ret').value) || 0) : 0;
+  if (exR && !exB) { avisar('Has puesto el IRPF de la paga extra, pero falta su bruto.'); return; }
+  if (exB && !bruto && retencion) { avisar('Has puesto el IRPF de la nómina normal, pero falta su bruto.'); return; }
+  if (exB && !bruto) ss = 0; // solo la extra: la cuota de autónomo va con la nómina
+  bruto = _r2((bruto || 0) + exB); retencion = _r2((retencion || 0) + exR);
   if (!mes || !bruto) { avisar('Introduce al menos el mes y el salario bruto.'); return; }
+  var _ponEx = function(o, b, r) { if (_hayEx || b > 0) { o.exB = _r2(b); o.exR = _r2(r); } else { delete o.exB; delete o.exR; } return o; };
   // 02/11/2026: una nómina nueva puede ir a la Renta de otro año (diciembre del
   // año anterior, o enero del siguiente) — se guarda en ese año.
   var _anioVista = renta_anio, _anioG = (renta_nomEditIdx < 0 && _nomAnioDestino) ? _nomAnioDestino : renta_anio;
@@ -31944,13 +32030,14 @@ function renta_guardarNomina(modo) {
   // sincronización de Nóminas — mismo motivo que Contratos.
   var _rentaAhora = new Date().toISOString();
   if (renta_nomEditIdx >= 0 && renta_nomEditIdx < arr.length) {
-    arr[renta_nomEditIdx] = { mes: mes, bruto: bruto, retencion: retencion, ss: ss, updatedAt: _rentaAhora };
+    arr[renta_nomEditIdx] = _ponEx({ mes: mes, bruto: bruto, retencion: retencion, ss: ss, updatedAt: _rentaAhora }, exB, exR);
   } else if (yaIdx >= 0) {
     var _c2 = function(a, b) { return Math.round(((modo === 'sumar' ? (numES(a) || 0) : 0) + (numES(b) || 0)) * 100) / 100; };
-    arr[yaIdx] = Object.assign({}, arr[yaIdx], { bruto: _c2(arr[yaIdx].bruto, bruto), retencion: _c2(arr[yaIdx].retencion, retencion), ss: _c2(arr[yaIdx].ss, ss), updatedAt: _rentaAhora });
+    var _pv = modo === 'sumar' ? renta_nomPartes(arr[yaIdx], arr) : { eB: 0, eR: 0 };
+    arr[yaIdx] = _ponEx(Object.assign({}, arr[yaIdx], { bruto: _c2(arr[yaIdx].bruto, bruto), retencion: _c2(arr[yaIdx].retencion, retencion), ss: _c2(arr[yaIdx].ss, ss), updatedAt: _rentaAhora }), _pv.eB + exB, _pv.eR + exR);
     if (typeof showToast === 'function') showToast('💼 Nómina de ' + mes.toLowerCase() + (modo === 'sumar' ? ' sumada' : ' sustituida'), 'success');
   } else {
-    arr.push({ mes: mes, bruto: bruto, retencion: retencion, ss: ss, updatedAt: _rentaAhora });
+    arr.push(_ponEx({ mes: mes, bruto: bruto, retencion: retencion, ss: ss, updatedAt: _rentaAhora }, exB, exR));
   }
   renta_nomEditIdx = -1;
   renta_saveNominas(arr);
@@ -33500,6 +33587,7 @@ var RENTA_NOM_FACTOR = [1, 1, 2, 1, 1, 1, 2, 1, 1.5, 1, 1, 1.5];
 // nómina de ese mes sigue pendiente (recordatorios, mes propuesto y previsión).
 function renta_nomSoloExtra(n) {
   if (!n || n.deleted) return false;
+  if (n.exB !== undefined) return (numES(n.exB) || 0) > 0 && (numES(n.bruto) || 0) - (numES(n.exB) || 0) < 0.01; // 30/12/2026: ya va separada
   var i = RENTA_MESES_NOMBRE.indexOf(n.mes);
   return i >= 0 && RENTA_NOM_FACTOR[i] > 1 && (numES(n.bruto) || 0) > 0 && !((numES(n.ss) || 0) > 0);
 }
