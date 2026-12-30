@@ -1065,6 +1065,9 @@ body:has(.baja-modal.open) #global-bottom-nav.gnav-show { display:none !importan
    de Cobros, pero con columna de Concepto visible (aquí sí hace falta verlo,
    a diferencia de las cuentas de inquilinos). Reglas propias, no tocan
    .thead/.trow del resto de la app. */
+#cob-view-persona .trow{grid-template-columns:auto minmax(0,1fr) auto auto;column-gap:12px;}
+#cob-view-persona .td:first-child{font-size:14px;color:var(--silver-dim);white-space:nowrap;}
+#cob-view-persona .td.concepto{font-size:13px;font-weight:600;text-align:left;overflow-wrap:anywhere;color:var(--text);}
 #cob-view-kurra .thead{grid-template-columns:.8fr 1.7fr .9fr .9fr .4fr;}
 #cob-view-kurra .trow{grid-template-columns:.8fr 1.7fr .9fr .9fr .4fr;}
 #cob-view-kurra .td.concepto{font-size:12px;font-weight:600;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text);}
@@ -2179,6 +2182,9 @@ const DATA_KEYS = [
   // los inquilinos reales), solo visible en el perfil Patricio. Histórico
   // permanente: nunca se borra ni se resetea aunque el saldo llegue a 0€.
   'kurra:movimientos',
+  // 30/12/2026 (Patry): lo que paga por otras personas (su madre, su mujer…) y le
+  // tienen que devolver. Lista propia, aparte de KURRA y de los inquilinos.
+  'personas:movimientos',
   // Bandera de que ya se hizo la carga inicial de datos (PUNTO 156) — se
   // sincroniza para que, si abres la app en otro aparato antes de que
   // lleguen los datos ya sincronizados, no se vuelva a duplicar la carga.
@@ -2340,7 +2346,7 @@ window.addEventListener('online', _flushOutbox);
 // desaparezca en silencio. También muestra la versión del archivo que está
 // ejecutando ese aparato en ese momento, para poder descartar que un
 // aparato esté sirviendo una copia vieja guardada en caché.
-const BUILD_ID = '261230_03';
+const BUILD_ID = '261230_04';
 window.BUILD_ID = BUILD_ID;
 let _authOk = null; // null = comprobando todavía, true/false = resultado ya conocido
 let _authError = '';
@@ -2977,7 +2983,7 @@ function _esListaPorIdClave(key) {
   // desde el primer día (nunca ha vivido sin este blindaje) — cada
   // documento ya nace con un id propio (ver inmdoc_guardar), igual que
   // Clientes/Documentos.
-  return key === 'fin:prestamos:patricio' || key === 'fin:prestamos:patrimer' || key === 'fin:letras:patrimer' || key === 'fin:hipotecas:patricio' || key === 'fin:hipotecas:patrimer' || key === 'fin:hist_etapas:patricio' || key === 'fin:hist_etapas:patrimer' || key === 'clientes:lista' || key === 'documentos:lista' || key === 'fin:patrimonio_financiero:patricio' || key === 'kurra:movimientos' || key === 'ingresos:otros:patricio' || key === 'inmuebles:documentos' || key === 'inmuebles:administradores' || key === 'trading:capital_inicial' || key === 'renta:dividendos_manuales' || key === 'renta:certificados' || key === 'fin:divcal_ajustes' || key === 'renta:intereses_cuenta' || key === 'fin:caja_movs' || key === 'fin:tesoreria_manual' || key === 'inmuebles:incidencias' || key === 'contratos:actas';
+  return key === 'fin:prestamos:patricio' || key === 'fin:prestamos:patrimer' || key === 'fin:letras:patrimer' || key === 'fin:hipotecas:patricio' || key === 'fin:hipotecas:patrimer' || key === 'fin:hist_etapas:patricio' || key === 'fin:hist_etapas:patrimer' || key === 'clientes:lista' || key === 'documentos:lista' || key === 'fin:patrimonio_financiero:patricio' || key === 'kurra:movimientos' || key === 'personas:movimientos' || key === 'ingresos:otros:patricio' || key === 'inmuebles:documentos' || key === 'inmuebles:administradores' || key === 'trading:capital_inicial' || key === 'renta:dividendos_manuales' || key === 'renta:certificados' || key === 'fin:divcal_ajustes' || key === 'renta:intereses_cuenta' || key === 'fin:caja_movs' || key === 'fin:tesoreria_manual' || key === 'inmuebles:incidencias' || key === 'contratos:actas';
 }
 
 // PUNTO 160 (10/09/2026): los 3 Históricos de Facturación nunca tienen dos
@@ -5994,7 +6000,7 @@ no interferir con él. Ver det_padronAbrirBaja()/det_padronConfirmarBaja(). -->
     <!-- COBROS -->
     <div id="tab-c" style="display:none">
       <div style="position:relative;display:flex;align-items:center;margin-bottom:14px;">
-        <div class="slabel" style="flex:1;text-align:center;">Inquilinos con saldo pendiente</div>
+        <div class="slabel" style="flex:1;text-align:center;">Saldos pendientes</div>
         <button class="cob-add-btn" onclick="cob_openSelectorInquilino()" style="position:absolute;right:0;top:50%;transform:translateY(-50%);">＋</button>
       </div>
       <div id="cobros-lista"></div>
@@ -6127,13 +6133,48 @@ no interferir con él. Ver det_padronAbrirBaja()/det_padronConfirmarBaja(). -->
 </div>
 
 <!-- MODAL SELECTOR INQUILINO -->
-<div class="moverlay" id="cob-modal-selector" style="align-items:center;">
+<div class="moverlay" id="cob-modal-selector">
   <div class="modal" style="max-height:75vh;display:flex;flex-direction:column;width:100%;max-width:440px;">
-    <div class="mtitle">Seleccionar inquilino<span class="mclose" onclick="closeModalById('cob-modal-selector')">✕</span></div>
+    <div class="mtitle"><span id="cob-selector-titulo">Seleccionar inquilino</span><span class="mclose" onclick="closeModalById('cob-modal-selector')">✕</span></div>
     <div style="padding:0 0 10px;">
       <input class="minput" id="cob-selector-search" placeholder="Buscar por nombre o inmueble..." oninput="cob_filtrarSelector()" style="width:100%;margin-bottom:0;">
     </div>
     <div id="cob-selector-lista" style="overflow-y:auto;flex:1;"></div>
+  </div>
+</div>
+
+<!-- 30/12/2026 (Patry): CUENTA DE UNA PERSONA — lo que paga por ella y le devuelve -->
+<div class="view" id="cob-view-persona">
+  <header class="header">
+    <div class="header-back" onclick="showMain()">&#8249;</div>
+    <div class="header-identity"><div class="header-single-row"><span class="header-module-name" id="per-cab" style="text-transform:none;letter-spacing:normal;font-size:14px;"></span></div></div>
+  </header>
+  <main class="main">
+    <div class="cuentaheader" style="text-align:center;">
+      <div class="cuentaname" id="per-nombre"></div>
+      <div class="cuentasub" id="per-estado"></div>
+      <div id="per-saldo" style="font-size:30px;font-weight:700;line-height:1.2;"></div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:16px;">
+      <button class="btn1" style="margin:0;letter-spacing:.5px;" onclick="per_abrirModal('debe',_perActual)">＋ He pagado</button>
+      <button class="btn1" style="margin:0;letter-spacing:.5px;background:var(--green);border-color:var(--green);color:#0b1f16;" onclick="per_abrirModal('haber',_perActual)">Me ha devuelto</button>
+    </div>
+    <div class="slabel" style="margin-bottom:10px;text-align:center;">Movimientos · Toca ✎ para editar</div>
+    <div class="ttable" id="per-movimientos"></div>
+  </main>
+</div>
+
+<!-- MODAL: APUNTE DE UNA PERSONA -->
+<div class="moverlay" id="per-modal">
+  <div class="modal">
+    <div class="mtitle"><span id="per-modal-titulo"></span><span class="mclose" onclick="closeModalById('per-modal')">✕</span></div>
+    <div class="mfield"><div class="mflabel" style="text-align:center;">Quién</div><input class="minput" id="per-quien" placeholder="Nombre" autocomplete="off" style="text-align:center;" oninput="per_pintarNombres()"></div>
+    <div id="per-nombres" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:10px;"></div>
+    <div class="mfield"><div class="mflabel" id="per-lab-concepto" style="text-align:center;">Qué he pagado</div><input class="minput" id="per-concepto" autocomplete="off" style="text-align:center;"></div>
+    <div class="mfield"><div class="mflabel" style="text-align:center;">Fecha</div><input class="minput" type="date" id="per-fecha" style="text-align:center;"></div>
+    <div class="mfield"><div class="mflabel" style="text-align:center;">Importe (€)</div><input class="minput" type="text" inputmode="decimal" id="per-importe" style="text-align:center;"></div>
+    <button class="btn1" onclick="per_guardar()">Guardar</button>
+    <button class="btn2" id="per-btn-borrar" style="display:none;color:var(--red);" onclick="per_borrar()">Eliminar apunte</button>
   </div>
 </div>
 
@@ -8327,7 +8368,7 @@ function resetProfile() {
 const BACKUP_KEYS = [
   'app:datos_privados', // PUNTO 216
   // 12/10/2026 (261012_07): faltaban en la copia — KURRA y las acciones en modo simple
-  'kurra:movimientos',
+  'kurra:movimientos', 'personas:movimientos',
   'fin:acciones_simple:patrimer','fin:acciones_simple:patricio','fin:acciones_simple:industrias',
   'pam_profile','patrimer:empresa','inmuebles:lista',
   'patrimer_plantillas','facturacion:facturas','facturacion:cobros',
@@ -15187,6 +15228,8 @@ function setView(id){
   // Ocultar/mostrar header del módulo cobros según la vista
   const cobHeader = document.querySelector('#mod-cobros > header');
   if(cobHeader) cobHeader.style.display = (id==='cob-view-cuenta'||id==='cob-view-facturar'||id==='cob-view-kurra') ? 'none' : '';
+  // 30/12/2026: .header lleva display:grid!important; sin "important" no se ocultaba
+  if(cobHeader && id==='cob-view-persona') cobHeader.style.setProperty('display','none','important');
   window.scrollTo(0,0);
 }
 function showMain(){
@@ -16293,9 +16336,13 @@ function renderCobros(){
     </div>`;
   }
 
+  // 30/12/2026: personas con saldo distinto de 0 (solo Patricio), tras KURRA
+  const _perCards=_cobEmp==='patricio'?per_tarjetas():'';
+  kurraCardHtml+=_perCards;
+
   if(deudores.length===0){
     lista.innerHTML=kurraCardHtml;
-    if(emptyEl) emptyEl.style.display='block';
+    if(emptyEl) emptyEl.style.display=_perCards?'none':'block';
     return;
   }
   if(emptyEl) emptyEl.style.display='none';
@@ -16319,6 +16366,131 @@ function renderCobros(){
       <div class="cfoot"><span class="ctag taviso">⚠ Pendiente</span>${inm_rentaActiva(inm)?`<span class="ctag tnota">${fmtE(inm_rentaActiva(inm))}/mes</span>`:''}</div>
     </div>`;
   }).join('');
+}
+
+// ─── PERSONAS (30/12/2026, Patry) ─────────────────────────────
+// Lo que Patry paga por alguien (su madre, su mujer…) y le tienen que devolver.
+// Una lista de apuntes {id, persona, concepto, tipo debe|haber, fecha, importe,
+// updatedAt}; la cuenta de cada persona sale de juntar los suyos por nombre. Con
+// saldo 0 no sale en Pendientes, pero sigue en el botón ＋ con su historial.
+// No es ingreso ni patrimonio: solo se usa aquí. KURRA va aparte y no se toca.
+let _perActual=null,_perEditId=null,_perTipo='debe';
+function per_load(){ return load('personas:movimientos').filter(m=>m&&!m.deleted&&m.persona); }
+function per_clave(n){ return String(n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,' ').toLowerCase(); }
+function per_esc(t){ return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+function per_ini(n){ return String(n).trim().split(/\s+/).slice(0,2).map(w=>w[0]||'').join('').toUpperCase()||'?'; }
+function per_cuentas(){
+  const c={};
+  per_load().slice().sort((a,b)=>(a.fecha||'').localeCompare(b.fecha||'')||String(a.id).localeCompare(String(b.id))).forEach(m=>{
+    const k=per_clave(m.persona); if(!c[k]) c[k]={clave:k,nombre:m.persona,cent:0,movs:[],ultimo:''};
+    const imp=Math.round((numES(m.importe)||0)*100);
+    c[k].cent+=m.tipo==='haber'?-imp:imp; c[k].nombre=m.persona; c[k].movs.push(m);
+    if(m.tipo!=='haber') c[k].ultimo=m.concepto||'';
+  });
+  return Object.keys(c).map(k=>Object.assign(c[k],{saldo:c[k].cent/100})).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
+}
+function per_etiqueta(s){ return s>0?'Te debe':(s<0?'Le debes':'Al día'); }
+function per_tarjetas(){
+  return per_cuentas().filter(c=>c.cent!==0).map(c=>`<div class="ccard" data-p="${per_esc(c.clave)}" onclick="per_abrirCuenta(this.dataset.p)">
+      <div class="ccard-top">
+        <div class="cavatar">${per_esc(per_ini(c.nombre))}</div>
+        <div class="cinfo" style="text-align:center;">
+          <div class="cref">PERSONA</div>
+          <div class="cname">${per_esc(c.nombre)}</div>
+          <div class="caddr">${per_esc(c.ultimo)}</div>
+        </div>
+        <div class="csaldo">
+          <div class="csaldo-v ${c.saldo>0?'neg':'pos'}">${fmtE(Math.abs(c.saldo))}</div>
+          <div class="csaldo-l">${per_etiqueta(c.saldo)}</div>
+        </div>
+      </div>
+    </div>`).join('');
+}
+// Parte de arriba de la ventana del ＋: "Otra persona" y las que ya tienen cuenta
+function per_htmlSelector(q){
+  if((localStorage.getItem('patrimer:empresa')||'patrimer')!=='patricio') return '';
+  const k=per_clave(q), l=per_cuentas().filter(c=>!k||c.clave.includes(k));
+  return `<button onclick="closeModalById('cob-modal-selector');per_abrirModal('debe','')" style="width:100%;background:rgba(91,141,238,.12);border:1px dashed var(--blue);border-radius:12px;color:var(--blue);font-family:'Rajdhani',sans-serif;font-size:15px;font-weight:700;padding:12px;cursor:pointer;margin-bottom:8px;">＋ Otra persona</button>`
+    +l.map(c=>`<div class="cob-sel-item" data-p="${per_esc(c.clave)}" onclick="closeModalById('cob-modal-selector');per_abrirCuenta(this.dataset.p)">
+      <div class="cob-sel-avatar">${per_esc(per_ini(c.nombre))}</div>
+      <div class="cob-sel-info"><div class="cob-sel-name">${per_esc(c.nombre)}</div><div class="cob-sel-sub">${c.cent===0?'Al día':per_etiqueta(c.saldo)+' '+fmtE(Math.abs(c.saldo))}</div></div>
+    </div>`).join('')
+    +'<div class="slabel" style="text-align:center;margin:12px 0 4px;">O elige un inquilino</div>';
+}
+function per_abrirCuenta(clave){
+  _perActual=clave; per_render(); setView('cob-view-persona');
+}
+function per_render(){
+  const c=per_cuentas().find(x=>x.clave===_perActual);
+  if(!c){ _perActual=null; showMain(); return; } // se borró su último apunte
+  document.getElementById('per-cab').textContent=c.nombre;
+  document.getElementById('per-nombre').textContent=c.nombre;
+  document.getElementById('per-estado').textContent=per_etiqueta(c.saldo);
+  const s=document.getElementById('per-saldo');
+  s.textContent=fmtE(Math.abs(c.saldo)); s.style.color=c.saldo>0?'var(--red)':(c.saldo<0?'var(--green)':'var(--silver-bright)');
+  document.getElementById('per-movimientos').innerHTML=c.movs.slice().reverse().map(m=>`<div class="trow" data-id="${per_esc(m.id)}" onclick="per_editar(this.dataset.id)">
+      <div class="td">${per_esc((m.fecha||'').slice(2).split('-').reverse().join('/'))}</div>
+      <div class="td concepto">${per_esc(m.concepto)}</div>
+      <div class="td" style="color:${m.tipo==='haber'?'var(--green)':'var(--red)'};white-space:nowrap;">${m.tipo==='haber'?'− ':''}${fmtE(numES(m.importe)||0)}</div>
+      <div class="td edbtn">✎</div>
+    </div>`).join('');
+}
+function per_pintarNombres(){
+  const act=per_clave(document.getElementById('per-quien').value);
+  document.getElementById('per-nombres').innerHTML=per_cuentas().map(c=>`<button type="button" class="cob-tipo-btn${c.clave===act?' active':''}" style="flex:0 0 auto;padding:7px 14px;" data-n="${per_esc(c.nombre)}" onclick="document.getElementById('per-quien').value=this.dataset.n;per_pintarNombres()">${per_esc(c.nombre)}</button>`).join('');
+}
+function per_rellenar(tipo,quien,concepto,fecha,importe){
+  _perTipo=tipo; const dev=tipo==='haber';
+  document.getElementById('per-modal-titulo').textContent=_perEditId?'Editar apunte':(dev?'Me ha devuelto':'He pagado algo por…');
+  document.getElementById('per-lab-concepto').textContent=dev?'Concepto':'Qué he pagado';
+  document.getElementById('per-quien').value=quien;
+  document.getElementById('per-concepto').value=concepto;
+  document.getElementById('per-fecha').value=fecha;
+  document.getElementById('per-importe').value=importe;
+  document.getElementById('per-btn-borrar').style.display=_perEditId?'':'none';
+  per_pintarNombres();
+  document.getElementById('per-modal').classList.add('open');
+}
+function per_abrirModal(tipo,clave){
+  _perEditId=null;
+  const c=per_cuentas().find(x=>x.clave===clave);
+  // Devolución: se propone todo lo que debe; si devuelve una parte, se cambia
+  per_rellenar(tipo,c?c.nombre:'',tipo==='haber'?'Devolución':'',_fechaHoyLocal(),tipo==='haber'&&c&&c.saldo>0?fmt(c.saldo):'');
+}
+function per_editar(id){
+  const m=per_load().find(x=>x.id===id); if(!m) return;
+  _perEditId=id;
+  per_rellenar(m.tipo==='haber'?'haber':'debe',m.persona,m.concepto||'',m.fecha||'',fmt(numES(m.importe)||0));
+}
+function per_guardar(){
+  if (bloqueaSiViewer('Guardar un apunte de una persona')) return;
+  let persona=document.getElementById('per-quien').value.trim().replace(/\s+/g,' ');
+  const concepto=document.getElementById('per-concepto').value.trim(), fecha=document.getElementById('per-fecha').value;
+  const importe=Math.round((numES(document.getElementById('per-importe').value)||0)*100)/100;
+  const k=per_clave(persona);
+  if(!k){ avisar('⚠️ Escribe el nombre de la persona.'); return; }
+  if(k==='kurra'){ avisar('KURRA ya tiene su propia cuenta en Pendientes. Apúntalo allí o usa otro nombre.'); return; }
+  if(!concepto){ avisar(_perTipo==='haber'?'⚠️ Escribe un concepto.':'⚠️ Escribe qué has pagado.'); return; }
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(fecha)){ avisar('⚠️ Elige la fecha.'); return; }
+  if(!(importe>0)){ avisar('⚠️ Introduce un importe válido.'); return; }
+  const ya=per_cuentas().find(c=>c.clave===k); if(ya) persona=ya.nombre; // "mama" y "Mamá" son la misma
+  const lista=load('personas:movimientos'), datos={persona,concepto,tipo:_perTipo,fecha,importe,updatedAt:new Date().toISOString()};
+  const i=_perEditId?lista.findIndex(x=>x&&x.id===_perEditId):-1;
+  if(_perEditId&&i<0){ avisar('Este apunte ya no existe: se ha borrado desde otro aparato.'); return; }
+  if(i>=0) lista[i]=Object.assign({},lista[i],datos); else lista.push(Object.assign({id:'per'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)},datos));
+  save('personas:movimientos',lista);
+  closeModalById('per-modal');
+  renderCobros(); per_abrirCuenta(k);
+  if(typeof showToast==='function') showToast('✓ Apunte guardado','success');
+}
+function per_borrar(){
+  if (bloqueaSiViewer('Eliminar un apunte de una persona')) return;
+  const id=_perEditId, m=per_load().find(x=>x.id===id); if(!m) return;
+  closeModalById('per-modal');
+  showConfirm('🗑️','¿Eliminar este apunte?',m.concepto+' · '+fmtE(numES(m.importe)||0)+' — esta acción no se puede deshacer.',[
+    {label:'Cancelar',cls:'c',fn:()=>{}},
+    {label:'Borrar',cls:'r',fn:()=>{ save('personas:movimientos',load('personas:movimientos').filter(x=>x&&x.id!==id)); renderCobros(); per_render(); }}
+  ]);
 }
 
 // ─── CUENTA KURRA (PUNTO 155, 08/09/2026) ─────────────────────
@@ -16595,11 +16767,13 @@ function cob_renderSelector(q){
   const lista=document.getElementById('cob-selector-lista');
   if(!lista)return;
   const filtrado=q?_cobSelectorData.filter(d=>d.nombre.toLowerCase().includes(q)||d.sub.toLowerCase().includes(q)):_cobSelectorData;
+  const _per=per_htmlSelector(q);
+  document.getElementById('cob-selector-titulo').textContent=_per?'Añadir cobro pendiente':'Seleccionar inquilino';
   if(filtrado.length===0){
-    lista.innerHTML='<div class="cob-sel-empty">No se encontraron inquilinos.<br>Crea primero un contrato.</div>';
+    lista.innerHTML=_per+'<div class="cob-sel-empty">No se encontraron inquilinos.<br>Crea primero un contrato.</div>';
     return;
   }
-  lista.innerHTML=filtrado.map((d,i)=>{
+  lista.innerHTML=_per+filtrado.map((d,i)=>{
     const ini=d.nombre.trim().split(/\s+/).slice(0,2).map(w=>w[0]||'').join('').toUpperCase()||'?';
     const realIdx=_cobSelectorData.indexOf(d);
     return `<div class="cob-sel-item" onclick="cob_seleccionarInquilino(${realIdx})">
@@ -30067,6 +30241,7 @@ window._refreshCurrentModule = function(key) {
     'facturacion:facturas': 'cobros',
     'facturacion:cobros': 'cobros',
     'facturacion:notas': 'cobros',
+    'personas:movimientos': 'cobros', // 30/12/2026
     'rustico:historico': 'cobros',
     'facturacion:historico:patrimer': 'cobros',
     'facturacion:historico:patricio': 'cobros',
@@ -30182,7 +30357,7 @@ window._refreshCurrentModule = function(key) {
       inmdoc_render(currentDetailIdx);
       if (typeof inmfoto_render === 'function') inmfoto_render(currentDetailIdx); // 13/10/2026
     }
-    if (module === 'cobros' && typeof renderMain === 'function') { fac_loadHistorico(); renderMain(); }
+    if (module === 'cobros' && typeof renderMain === 'function') { fac_loadHistorico(); renderMain(); if (key === 'personas:movimientos' && _perActual && document.getElementById('cob-view-persona').classList.contains('active')) per_render(); }
     if (module === 'analisis' && typeof cal_renderLista === 'function') cal_renderLista();
     if (module === 'documentos' && typeof doc_renderLista === 'function') doc_renderLista();
     if (module === 'clientes') {
