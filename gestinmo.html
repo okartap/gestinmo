@@ -2346,7 +2346,7 @@ window.addEventListener('online', _flushOutbox);
 // desaparezca en silencio. También muestra la versión del archivo que está
 // ejecutando ese aparato en ese momento, para poder descartar que un
 // aparato esté sirviendo una copia vieja guardada en caché.
-const BUILD_ID = '261230_04';
+const BUILD_ID = '261230_05';
 window.BUILD_ID = BUILD_ID;
 let _authOk = null; // null = comprobando todavía, true/false = resultado ya conocido
 let _authError = '';
@@ -15229,7 +15229,7 @@ function setView(id){
   const cobHeader = document.querySelector('#mod-cobros > header');
   if(cobHeader) cobHeader.style.display = (id==='cob-view-cuenta'||id==='cob-view-facturar'||id==='cob-view-kurra') ? 'none' : '';
   // 30/12/2026: .header lleva display:grid!important; sin "important" no se ocultaba
-  if(cobHeader && id==='cob-view-persona') cobHeader.style.setProperty('display','none','important');
+  if(cobHeader && (id==='cob-view-persona'||id==='cob-view-kurra')) cobHeader.style.setProperty('display','none','important');
   window.scrollTo(0,0);
 }
 function showMain(){
@@ -16315,10 +16315,12 @@ function renderCobros(){
   // cuando hay saldo pendiente) porque es un histórico permanente, no una
   // lista de "pendientes".
   let kurraCardHtml='';
+  const _saldosTot=deudores.map(d=>d.debe); // + te deben, − debes tú
   if(_cobEmp==='patricio'){
     const kTot=kurra_calcularTotales(kurra_load());
     const kAlDia=Math.abs(kTot.saldo)<0.005;
-    const kCls=kAlDia?'':(kTot.saldo>0?'neg':'pos');
+    const kCls=kAlDia?'':(kTot.saldo>0?'pos':'neg'); // 30/12/2026 (Patry): verde = te deben, rojo = debes tú
+    if(!kAlDia) _saldosTot.push(kTot.saldo);
     const kLabel=kAlDia?'Al día':(kTot.saldo>0?'Te debe':'Le debes');
     kurraCardHtml=`<div class="ccard" onclick="kurra_abrirCuenta()">
       <div class="ccard-top">
@@ -16339,6 +16341,8 @@ function renderCobros(){
   // 30/12/2026: personas con saldo distinto de 0 (solo Patricio), tras KURRA
   const _perCards=_cobEmp==='patricio'?per_tarjetas():'';
   kurraCardHtml+=_perCards;
+  if(_cobEmp==='patricio') per_cuentas().forEach(c=>{ if(c.cent!==0) _saldosTot.push(c.saldo); });
+  kurraCardHtml=cob_htmlTotal(_saldosTot)+kurraCardHtml;
 
   if(deudores.length===0){
     lista.innerHTML=kurraCardHtml;
@@ -16400,7 +16404,7 @@ function per_tarjetas(){
           <div class="caddr">${per_esc(c.ultimo)}</div>
         </div>
         <div class="csaldo">
-          <div class="csaldo-v ${c.saldo>0?'neg':'pos'}">${fmtE(Math.abs(c.saldo))}</div>
+          <div class="csaldo-v ${c.saldo>0?'pos':'neg'}">${fmtE(Math.abs(c.saldo))}</div>
           <div class="csaldo-l">${per_etiqueta(c.saldo)}</div>
         </div>
       </div>
@@ -16427,11 +16431,11 @@ function per_render(){
   document.getElementById('per-nombre').textContent=c.nombre;
   document.getElementById('per-estado').textContent=per_etiqueta(c.saldo);
   const s=document.getElementById('per-saldo');
-  s.textContent=fmtE(Math.abs(c.saldo)); s.style.color=c.saldo>0?'var(--red)':(c.saldo<0?'var(--green)':'var(--silver-bright)');
+  s.textContent=fmtE(Math.abs(c.saldo)); s.style.color=c.saldo>0?'var(--green)':(c.saldo<0?'var(--red)':'var(--silver-bright)');
   document.getElementById('per-movimientos').innerHTML=c.movs.slice().reverse().map(m=>`<div class="trow" data-id="${per_esc(m.id)}" onclick="per_editar(this.dataset.id)">
       <div class="td">${per_esc((m.fecha||'').slice(2).split('-').reverse().join('/'))}</div>
       <div class="td concepto">${per_esc(m.concepto)}</div>
-      <div class="td" style="color:${m.tipo==='haber'?'var(--green)':'var(--red)'};white-space:nowrap;">${m.tipo==='haber'?'− ':''}${fmtE(numES(m.importe)||0)}</div>
+      <div class="td" style="color:${m.tipo==='haber'?'var(--green)':'var(--blue)'};white-space:nowrap;">${m.tipo==='haber'?'− ':''}${fmtE(numES(m.importe)||0)}</div>
       <div class="td edbtn">✎</div>
     </div>`).join('');
 }
@@ -16514,6 +16518,20 @@ let _kurraOtroTipo='debe';
 function kurra_load(){ return load('kurra:movimientos'); }
 function kurra_save(lista){ save('kurra:movimientos',lista); }
 
+// 30/12/2026 (Patry): total de lo que le deben, arriba de Pendientes. Lo que debe él
+// va en una línea aparte (no se resta). Con una sola cuenta no sale: repetiría el importe.
+function cob_htmlTotal(saldos){
+  const l=saldos.map(x=>Math.round(x*100)).filter(x=>x!==0);
+  if(l.length<2) return '';
+  const deben=l.filter(x=>x>0), debo=l.filter(x=>x<0), sum=a=>Math.abs(a.reduce((t,x)=>t+x,0))/100;
+  const cu=n=>n+(n===1?' cuenta pendiente':' cuentas pendientes');
+  return `<div class="cob-total" style="background:var(--navy-mid);border:1px solid var(--${deben.length?'green':'red'});border-radius:14px;padding:14px;margin-bottom:10px;text-align:center;">
+    ${deben.length?`<div style="font-size:12px;color:var(--text2);">Total que te deben</div>
+    <div style="font-size:30px;font-weight:700;line-height:1.25;color:var(--green);">${fmtE(sum(deben))}</div>
+    <div style="font-size:12px;color:var(--text2);">${cu(deben.length)}</div>`:''}
+    ${debo.length?`<div style="font-size:13px;color:var(--text2);${deben.length?'margin-top:8px;padding-top:8px;border-top:1px solid var(--border);':''}">Tú debes <b style="color:var(--red);">${fmtE(sum(debo))}</b></div>`:''}
+  </div>`;
+}
 function kurra_calcularTotales(lista){
   let debe=0,haber=0;
   lista.forEach(m=>{
@@ -16536,7 +16554,7 @@ function kurra_render(){
   document.getElementById('kurra-total-haber').textContent=fmtE(tot.haber);
   const saldoEl=document.getElementById('kurra-saldo');
   saldoEl.textContent=fmtE(tot.saldo);
-  saldoEl.style.color=tot.saldo>0.005?'var(--red)':(tot.saldo<-0.005?'var(--green)':'var(--silver-bright)');
+  saldoEl.style.color=tot.saldo>0.005?'var(--green)':(tot.saldo<-0.005?'var(--red)':'var(--silver-bright)');
 
   const el=document.getElementById('kurra-movimientos');
   if(movs.length===0){
