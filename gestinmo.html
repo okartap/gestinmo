@@ -1894,6 +1894,16 @@ select.field-input option { background: var(--navy-mid); }
 .btn-confirm-del { background: rgba(224,85,85,0.1); color: var(--accent-red); border-color: rgba(224,85,85,0.3); }
 .btn-confirm-ok  { background: rgba(201,168,76,0.1); color: var(--accent-gold); border-color: rgba(201,168,76,0.3); }
 
+/* ─── TECLADO PROPIO (02/01/2027) ─── */
+#kp { position: fixed; left: 0; right: 0; bottom: 0; z-index: 100001; display: none; grid-template-columns: repeat(4,1fr); gap: 8px; padding: 10px 10px calc(14px + env(safe-area-inset-bottom)); background: #0e1520; border-top: 1px solid var(--border); -webkit-user-select: none; user-select: none; }
+#kp button { height: 50px; border: none; border-radius: 12px; background: #232f55; color: var(--silver-bright); font-family: 'Rajdhani', sans-serif; font-size: 25px; font-weight: 600; padding: 0; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+#kp button:active { opacity: .55; }
+#kp .g { background: #1a2340; color: var(--silver-dim); font-size: 20px; }
+#kp .sig { background: #5b8dee; color: #08142e; font-size: 28px; }
+#kp .ok { height: auto; grid-row: span 2; font-size: 17px; }
+input.kp-act { outline: 2px solid #5b8dee !important; outline-offset: 0; }
+input.kp-sel { background-color: #2f4f94 !important; }
+
 /* ─── LISTA DE AVISOS EN CURSO (02/01/2027) ─── */
 #elg-boton { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 101; display: flex; align-items: stretch; width: calc(100% - 32px); max-width: 420px; background: #5b8dee; border-radius: 24px; overflow: hidden; }
 #elg-boton button { background: none; border: none; color: #08142e; font-family: 'Rajdhani', sans-serif; font-weight: 700; cursor: pointer; }
@@ -2355,7 +2365,7 @@ window.addEventListener('online', _flushOutbox);
 // desaparezca en silencio. También muestra la versión del archivo que está
 // ejecutando ese aparato en ese momento, para poder descartar que un
 // aparato esté sirviendo una copia vieja guardada en caché.
-const BUILD_ID = '270102_07';
+const BUILD_ID = '270102_08';
 window.BUILD_ID = BUILD_ID;
 let _authOk = null; // null = comprobando todavía, true/false = resultado ya conocido
 let _authError = '';
@@ -7732,7 +7742,7 @@ con editar/borrar en cada línea. -->
         <button onclick="alqmen_mesSiguiente()" style="background:var(--navy-dark);border:1px solid var(--border);border-radius:8px;color:var(--silver-bright);font-size:16px;width:34px;height:34px;cursor:pointer;">›</button>
       </div>
       <div id="alqmen-aviso-copia" style="display:none;font-size:11px;color:var(--text-secondary);margin-bottom:8px;"></div>
-      <div id="alqmen-filas" oninput="alqmen_totales();alqmen_estado(true)"></div>
+      <div id="alqmen-filas" data-kp-grupo oninput="alqmen_totales();alqmen_estado(true)"></div>
       <!-- 03/12/2026 (Patry): total bruto y neto del mes (neto = alquileres − comunidades de esta pantalla) -->
       <div id="alqmen-totales" style="display:flex;justify-content:space-around;text-align:center;background:rgba(0,0,0,.18);border-radius:10px;padding:9px 6px;margin:2px 0 10px;"></div>
       <!-- 02/01/2027 (Patry): que se vea si el mes está guardado o no -->
@@ -7761,7 +7771,7 @@ con editar/borrar en cada línea. -->
         <div style="font-family:'Rajdhani',sans-serif;font-size:15px;font-weight:700;color:var(--silver-bright);letter-spacing:1px;" id="segibi-anio-label">—</div>
         <button onclick="segibi_anioSiguiente()" style="background:var(--navy-dark);border:1px solid var(--border);border-radius:8px;color:var(--silver-bright);font-size:16px;width:34px;height:34px;cursor:pointer;">›</button>
       </div>
-      <div id="segibi-filas"></div>
+      <div id="segibi-filas" data-kp-grupo></div>
       <button onclick="segibi_guardarAnio()" style="width:100%;background:rgba(76,175,130,0.15);border:1px solid rgba(76,175,130,0.4);border-radius:10px;color:var(--accent-green);font-family:'Rajdhani',sans-serif;font-size:13px;font-weight:700;letter-spacing:1px;padding:10px;cursor:pointer;margin-top:4px;">Guardar este año</button>
       <div style="font-size:11px;color:var(--text-secondary);margin-top:10px;">💡 Navega con ‹ › para ver o corregir el seguro e IBI de años anteriores — todo queda guardado, no se borra al cambiar de año.</div>
     </div>
@@ -8288,12 +8298,125 @@ function focusInputEl(el){
 // Estudios de rentabilidad, que usan el mismo tipo de campo).
 document.addEventListener('input', function(e) {
   var el = e.target;
+  // 02/01/2027: con el teclado de la app, los puntos que hay son de miles; solo se
+  // cambia el punto recién escrito con un teclado físico.
+  if (el && el.dataset && el.dataset.kp) {
+    if (e.data === '.') { var q = el.selectionStart; el.value = el.value.slice(0, q - 1) + ',' + el.value.slice(q); el.setSelectionRange(q, q); }
+    return;
+  }
   if (el && el.tagName === 'INPUT' && el.type === 'text' && el.inputMode === 'decimal' && el.value.indexOf('.') !== -1) {
     var pos = el.selectionStart, largoAntes = el.value.length;
     el.value = el.value.replace(/\./g, ',');
     if (pos !== null) { var delta = el.value.length - largoAntes; el.setSelectionRange(pos + delta, pos + delta); }
   }
 }, true);
+
+// ═══ TECLADO PROPIO DE LA APP (02/01/2027, Patry) ═════════════════════════
+// El mismo de su app de entrenamiento: números grandes y tecla → para pasar a la
+// casilla siguiente. Sale en cualquier casilla de texto con inputmode="decimal", solo
+// en pantallas táctiles (en el ordenador se escribe con el teclado de siempre).
+// La casilla conserva el foco (inputmode="none" evita el teclado del móvil), así que
+// sus onfocus / oninput / onblur / onchange funcionan igual que antes.
+// · data-kp-grupo en un contenedor: la flecha no sale de él.
+
+var KP = { el: null, t: 0, sel: false, ini: '', quitar: [] };
+function kp_tactil() { return !!(window.matchMedia && matchMedia('(pointer: coarse)').matches); }
+function kp_vale(el) { return !!(el && el.tagName === 'INPUT' && el.type === 'text' && !el.readOnly && !el.disabled && (el.dataset.kp || el.getAttribute('inputmode') === 'decimal')); }
+function kp_preparar(raiz) {
+  (raiz || document).querySelectorAll('input[inputmode="decimal"]').forEach(function(el) { if (el.type === 'text') { el.dataset.kp = '1'; el.setAttribute('inputmode', 'none'); } });
+}
+function kp_miles(el) { return /fmtInputEl|numMiles_alSalir|cierre_salir/.test(el.getAttribute('onblur') || ''); } // su lector entiende los puntos de miles
+function kp_poner(el, limpio, pos) { // limpio: sin puntos; pos: cursor contado sin puntos
+  var t = limpio;
+  if (kp_miles(el)) { var c = limpio.indexOf(','), ent = c < 0 ? limpio : limpio.slice(0, c); t = ent.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (c < 0 ? '' : limpio.slice(c)); }
+  el.value = t;
+  var k = 0, n = 0; while (k < t.length && n < pos) { if (t[k] !== '.') n++; k++; }
+  try { el.setSelectionRange(k, k); } catch (e) {}
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+}
+function kp_tecla(k) {
+  var el = KP.el; if (!el || document.activeElement !== el) return;
+  if (k === 'ok') { el.blur(); kp_cerrar(); return; }
+  if (k === 'sig') { kp_siguiente(); return; }
+  var v = el.value, a = el.selectionStart == null ? v.length : el.selectionStart, b = el.selectionEnd == null ? a : el.selectionEnd;
+  if (KP.sel) { a = 0; b = v.length; KP.sel = false; el.classList.remove('kp-sel'); } // recién entrado: la primera tecla sustituye
+  var sin = function(t) { return t.replace(/\./g, ''); }, izq = sin(v.slice(0, a)), der = sin(v.slice(b));
+  if (k === 'C') { kp_poner(el, '', 0); return; }
+  if (k === 'del') { if (a === b) izq = izq.slice(0, -1); kp_poner(el, izq + der, izq.length); return; }
+  if (k === ',') { if ((izq + der).indexOf(',') >= 0) return; if (izq === '' || izq === '-') izq += '0'; }
+  if (k !== ',') {
+    if (izq === '0') izq = ''; // 0 y luego 5 → 5
+    var c = izq.indexOf(','); if (c >= 0 && izq.length - c > 8) return;
+    if ((izq + der).length >= 14) return;
+  }
+  izq += k; kp_poner(el, izq + der, izq.length);
+}
+// Ventana o pantalla en la que está la casilla
+function kp_raiz(el) { var n = el.parentElement; while (n && n !== document.body) { if (getComputedStyle(n).position === 'fixed') return n; n = n.parentElement; } return document.body; }
+function kp_lista(el) {
+  var g = el.closest('[data-kp-grupo]') || kp_raiz(el);
+  return Array.prototype.filter.call(g.querySelectorAll('input'), function(x) { return kp_vale(x) && x.getClientRects().length > 0; });
+}
+function kp_siguiente() {
+  var el = KP.el, L = kp_lista(el), sig = L[L.indexOf(el) + 1];
+  if (sig) sig.focus({ preventScroll: true }); else { el.blur(); kp_cerrar(); }
+}
+function kp_hueco(el, alto) { // sitio para que el teclado no tape la casilla
+  kp_sinHueco();
+  var r = kp_raiz(el), pon = function(n, prop, val) { KP.quitar.push([n, prop, n.style.getPropertyValue(prop), n.style.getPropertyPriority(prop)]); n.style.setProperty(prop, val, 'important'); };
+  if (r !== document.body && !r.classList.contains('module-view')) {
+    pon(r, 'box-sizing', 'border-box'); pon(r, 'padding-bottom', alto + 'px');
+    var caja = el; while (caja.parentElement !== r) caja = caja.parentElement;
+    pon(caja, 'max-height', (window.innerHeight - alto - 12) + 'px'); pon(caja, 'overflow-y', 'auto');
+  } else {
+    var m = el.parentElement; while (m && m !== document.body && !/(auto|scroll)/.test(getComputedStyle(m).overflowY)) m = m.parentElement;
+    m = m || document.body; pon(m, 'padding-bottom', (alto + 40) + 'px');
+  }
+}
+function kp_sinHueco() { KP.quitar.reverse().forEach(function(q) { if (q[2]) q[0].style.setProperty(q[1], q[2], q[3]); else q[0].style.removeProperty(q[1]); }); KP.quitar = []; }
+function kp_abrir(el) {
+  var t = document.getElementById('kp');
+  if (!t) {
+    t = document.createElement('div'); t.id = 'kp';
+    t.innerHTML = [['7'], ['8'], ['9'], ['del', '⌫', 'g', 'Borrar'], ['4'], ['5'], ['6'], ['sig', '→', 'sig', 'Siguiente casilla'], ['1'], ['2'], ['3'], ['ok', 'Listo', 'g ok'], [',', ',', 'g', 'Coma'], ['0'], ['C', 'C', 'g', 'Borrar todo']]
+      .map(function(b) { return '<button type="button" tabindex="-1" data-t="' + b[0] + '"' + (b[2] ? ' class="' + b[2] + '"' : '') + (b[3] ? ' aria-label="' + b[3] + '"' : '') + '>' + (b[1] || b[0]) + '</button>'; }).join('');
+    // pointerdown + preventDefault: la casilla no pierde el foco y responde al instante
+    t.addEventListener('pointerdown', function(e) { e.preventDefault(); var b = e.target.closest('button'); if (b) kp_tecla(b.dataset.t); });
+    ['mousedown', 'touchstart'].forEach(function(n) { t.addEventListener(n, function(e) { e.preventDefault(); }, { passive: false }); });
+    document.body.appendChild(t);
+  }
+  if (KP.el && KP.el !== el) KP.el.classList.remove('kp-act', 'kp-sel');
+  var otra = !KP.el || kp_raiz(KP.el) !== kp_raiz(el);
+  KP.el = el; KP.t = performance.now(); KP.sel = el.value !== ''; KP.ini = el.value;
+  el.classList.add('kp-act'); el.classList.toggle('kp-sel', KP.sel);
+  t.style.display = 'grid';
+  if (otra || !KP.quitar.length) kp_hueco(el, t.offsetHeight);
+  setTimeout(function() { if (KP.el === el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 30);
+}
+function kp_cerrar() {
+  var t = document.getElementById('kp'); if (t) t.style.display = 'none';
+  if (KP.el) KP.el.classList.remove('kp-act', 'kp-sel');
+  KP.el = null; KP.sel = false; kp_sinHueco();
+}
+if (kp_tactil()) {
+  document.addEventListener('DOMContentLoaded', function() { kp_preparar(); });
+  new MutationObserver(function(ms) {
+    for (var i = 0; i < ms.length; i++) if (ms[i].addedNodes.length) { kp_preparar(); break; }
+    if (KP.el && !KP.el.isConnected) kp_cerrar(); // se repintó la pantalla
+  }).observe(document.documentElement, { childList: true, subtree: true });
+  // El foco se trata después de los onfocus de la casilla (que quitan los puntos)
+  document.addEventListener('focusin', function(e) { var el = e.target; if (kp_vale(el)) { if (!el.dataset.kp) { el.dataset.kp = '1'; el.setAttribute('inputmode', 'none'); } kp_abrir(el); } });
+  // Antes del onblur: si ha cambiado, se lanza "change" (al escribir por código no salta solo)
+  document.addEventListener('blur', function(e) { var el = e.target; if (el === KP.el && el.value !== KP.ini) el.dispatchEvent(new Event('change', { bubbles: true })); }, true);
+  // Se espera un instante: si se ha tocado un botón, la ventana no se mueve bajo el dedo
+  document.addEventListener('focusout', function(e) { var el = e.target; if (el === KP.el && !kp_vale(e.relatedTarget)) setTimeout(function() { if (KP.el === el && document.activeElement !== el) kp_cerrar(); }, 350); });
+  // Segundo toque en la misma casilla: se coloca el cursor para corregir una cifra
+  document.addEventListener('pointerdown', function(e) { if (e.target === KP.el) { KP.sel = false; KP.el.classList.remove('kp-sel'); } });
+  // (400 ms: al abrirse, la ventana sube y el mismo toque puede acabar en otro sitio)
+  // Tocar fuera cierra el teclado (el iPhone no quita el foco solo). Va antes que el
+  // botón pulsado, así "Guardar" ya lee la casilla terminada.
+  document.addEventListener('click', function(e) { if (KP.el && performance.now() - KP.t > 400 && e.target !== KP.el && !e.target.closest('#kp') && !kp_vale(e.target) && !(e.target.closest('label') && e.target.closest('label').contains(KP.el))) KP.el.blur(); }, true);
+}
 
 // ─── ESTADO ──────────────────────────────────────────────────────
 window.PATRIMER_PROFILE  = null;
@@ -25807,7 +25930,7 @@ function cierre_abrir() {
     return '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.05);">'
       + '<div style="min-width:0;"><div style="font-size:13px;font-weight:700;color:var(--silver-bright);">' + notas_esc(nombre) + '</div>' + (sub ? '<div style="font-size:10.5px;color:var(--text-secondary);">' + sub + '</div>' : '') + '</div>'
       + (soloLectura ? '<div style="font-size:14px;font-weight:700;color:var(--silver-mid);white-space:nowrap;">' + fin_fmt(valor) + '</div>'
-        : '<input id="' + id + '" type="text" inputmode="decimal" value="' + fmtGlobal(valor) + '" onfocus="focusInputEl(this)" onblur="fmtInputEl(this);cierre_recalc()" oninput="cierre_recalc()" style="' + est + '">') + '</div>';
+        : '<input id="' + id + '" type="text" inputmode="decimal" value="' + fmtGlobal(valor) + '" onfocus="cierre_entrar(this)" onblur="cierre_salir(this)" oninput="cierre_recalc()" style="' + est + '">') + '</div>';
   };
   var tit = function(t) { return '<div style="font-size:11px;letter-spacing:1px;color:var(--text-secondary);text-transform:uppercase;margin:14px 0 4px;text-align:center;">' + t + '</div>'; };
   var h = '';
@@ -25837,6 +25960,10 @@ function cierre_abrir() {
   document.body.appendChild(capa);
   cierre_recalc();
 }
+// 02/01/2027 (Patry): una casilla que se deja vacía vuelve a su importe (antes se
+// guardaba como 0 € y falseaba la foto). Para poner cero se escribe 0.
+function cierre_entrar(el) { el.dataset.prev = el.value; focusInputEl(el); if (!el.value) el.value = el.dataset.prev; }
+function cierre_salir(el) { el.value = el.value.trim() === '' ? (el.dataset.prev || '0') : fmtGlobal(numES(el.value)); cierre_recalc(); }
 function cierre_cerrar() { var c = document.getElementById('cierre-capa'); if (c) c.remove(); _cierre = null; }
 function _cierreVal(id, def) { var el = document.getElementById(id); return el ? numES(el.value) : def; }
 function cierre_leer() {
@@ -25879,6 +26006,7 @@ function cierre_recalc() {
 function cierre_guardar() {
   if (bloqueaSiViewer('Guardar el cierre del mes')) return;
   var C = _cierre; if (!C) return;
+  var _ac = document.activeElement; if (_ac && /^cie-/.test(_ac.id)) _ac.blur(); // termina la casilla que se estaba escribiendo
   var fecha = (document.getElementById('cie-fecha') || {}).value || '';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) { avisar('⚠️ Elige la fecha de la foto.'); return; }
   var id = fecha.slice(0, 7), ahora = new Date().toISOString();
