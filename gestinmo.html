@@ -2347,7 +2347,7 @@ window.addEventListener('online', _flushOutbox);
 // desaparezca en silencio. También muestra la versión del archivo que está
 // ejecutando ese aparato en ese momento, para poder descartar que un
 // aparato esté sirviendo una copia vieja guardada en caché.
-const BUILD_ID = '270102_02';
+const BUILD_ID = '270102_03';
 window.BUILD_ID = BUILD_ID;
 let _authOk = null; // null = comprobando todavía, true/false = resultado ya conocido
 let _authError = '';
@@ -15594,11 +15594,18 @@ function rus_totalMes(anio, mes) {
 }
 
 // Abrir modal histórico por finca
-function rus_verHistorico(ref, nombre) {
+// anio (opcional): se abre desde un aviso, con ese año y su mes ya puestos en el
+// formulario, para que solo falte el importe (02/01/2027, Patry).
+function rus_verHistorico(ref, nombre, anio) {
   RUS_MODAL_REF = ref;
   RUS_MODAL_NOMBRE = nombre;
   rus_renderModalContent();
   document.getElementById('rus-modal-historico').style.display = 'flex';
+  if (anio) {
+    var h = rus_loadHistorico(), d = (h[String(anio)] || {})[ref], ant = (h[String(anio - 1)] || {})[ref] || {};
+    rus_prepararEdicion(anio, d ? d.importe : '', d && d.mes ? d.mes : parseInt(rus_fechaCobro(ref, anio, ant.mes).slice(5, 7), 10));
+    document.getElementById('rus-form-importe').scrollIntoView({ block: 'center' });
+  }
 }
 
 // BLINDAJE DE DATOS (Bloque 5): pantalla propia para el histórico rústico.
@@ -15716,12 +15723,13 @@ function rus_renderAvisoPendiente() {
   if (pend.length === 0) { box.style.display = 'none'; box.innerHTML = ''; return; }
   var totalEst = pend.reduce(function(s, p) { return s + p.estimado; }, 0);
   var filas = pend.map(function(p) {
-    return '<div style="display:flex;justify-content:space-between;font-size:12px;padding:4px 0;"><span style="color:var(--silver-mid);">' + p.nombre + '</span><span style="color:var(--silver-dim);">~' + fmtE(p.estimado) + '</span></div>';
+    return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12px;padding:6px 0;"><div style="min-width:0;"><div style="color:var(--silver-mid);">' + p.nombre + '</div><div style="color:var(--silver-dim);">' + p.fecha.split('-').reverse().join('/') + ' · ~' + fmtE(p.estimado) + '</div></div>'
+      + '<button class="btn-secondary" style="width:auto;flex-shrink:0;margin:0;padding:6px 12px;font-size:11px;" data-ref="' + p.ref + '" data-nom="' + String(p.nombre).replace(/"/g, '&quot;') + '" onclick="rus_verHistorico(this.dataset.ref, this.dataset.nom, ' + year + ')">Gestionar →</button></div>';
   }).join('');
   box.innerHTML =
     '<div class="fsection" style="background:rgba(201,168,76,.08);border:1px solid rgba(201,168,76,.25);border-radius:12px;padding:14px;">' +
       '<div style="font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--gold);margin-bottom:8px;">🌾 Rústico pendiente de cobrar — ' + year + '</div>' +
-      '<div style="font-size:12px;color:var(--silver-dim);margin-bottom:6px;">Estas fincas todavía no tienen el importe de ' + year + ' registrado. Estimado según ' + (year - 1) + ' — desaparece de esta lista en cuanto guardes el importe real de cada una (✎ en la ficha del rústico, o en Inmuebles).</div>' +
+      '<div style="font-size:12px;color:var(--silver-dim);margin-bottom:6px;">Estas fincas todavía no tienen el importe de ' + year + ' registrado. Estimado según ' + (year - 1) + ' — desaparece de esta lista en cuanto guardes el importe real de cada una (pulsa Gestionar).</div>' +
       filas +
       '<div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;padding-top:8px;margin-top:6px;border-top:1px solid rgba(201,168,76,.2);"><span style="color:var(--silver-bright);">Total estimado pendiente</span><span style="color:var(--gold);">~' + fmtE(totalEst) + '</span></div>' +
     '</div>';
@@ -24775,10 +24783,10 @@ AVM_GEN.push(function rusticas(hoy, fin) {
       if (y <= parseInt(p[0], 10)) return;
       var aniv = y + '-' + p[1] + '-' + p[2], fAntes = avm_suma(aniv, -RUS_DIAS_AVISO), fDesp = avm_suma(aniv, 7);
       if (c.fin && aniv > String(c.fin).slice(0, 10)) return;
-      if (fAntes >= hoy && fAntes <= fin) out.push({ id: 'rus:' + c.id + ':' + y + ':a', fecha: fAntes, title: '🌾 Finca rústica', body: 'En ' + RUS_DIAS_AVISO + ' días cumple año el contrato de la finca «' + nombre + '». Toca revisar el IPC y calcular la nueva renta.', nav: { accion: 'contrato', id: c.id, empresa: emp } });
+      if (fAntes >= hoy && fAntes <= fin) out.push({ id: 'rus:' + c.id + ':' + y + ':a', fecha: fAntes, title: '🌾 Finca rústica', body: 'En ' + RUS_DIAS_AVISO + ' días cumple año el contrato de la finca «' + nombre + '». Toca revisar el IPC y calcular la nueva renta.', nav: { accion: 'rustico', ref: c.ref, nombre: nombre, anio: y, empresa: emp || 'patrimer' } });
       var cobrado = !!(hist[String(y)] && hist[String(y)][c.ref]);
       var est = 0; Object.keys(hist).sort().forEach(function(k) { if (+k < y && hist[k] && hist[k][c.ref]) est = numES(hist[k][c.ref].importe) || est; });
-      if (!cobrado && fDesp >= hoy && fDesp <= fin) out.push({ id: 'rus:' + c.id + ':' + y + ':c', fecha: fDesp, title: '🌾 Finca rústica', body: 'Falta el cobro de ' + y + ' de la finca «' + nombre + '»' + (est ? ' (estimado ~' + avm_eur(est) + ')' : '') + '.', nav: { accion: 'rustico', ref: c.ref, nombre: nombre, empresa: 'patrimer' } });
+      if (!cobrado && fDesp >= hoy && fDesp <= fin) out.push({ id: 'rus:' + c.id + ':' + y + ':c', fecha: fDesp, title: '🌾 Finca rústica', body: 'Falta el cobro de ' + y + ' de la finca «' + nombre + '»' + (est ? ' (estimado ~' + avm_eur(est) + ')' : '') + '.', nav: { accion: 'rustico', ref: c.ref, nombre: nombre, anio: y, empresa: 'patrimer' } });
     });
   });
   return out;
@@ -24854,7 +24862,8 @@ function avm_calcular() {
     L.sort(function(a, b) { return a.id < b.id ? -1 : 1; });
     var navs = L.map(function(x) { return JSON.stringify(x.nav || null); }), igual = navs.every(function(n) { return n === navs[0]; });
     var acc = L[0].nav && L[0].nav.accion, mismoTipo = L.every(function(x) { return x.nav && x.nav.accion === acc; });
-    var nav = igual ? L[0].nav : (mismoTipo && MOD[acc] ? { accion: 'avm_modulo', modulo: MOD[acc] } : L[0].nav);
+    // Varias fincas a la vez: se abre Pendiente de gestionar, con el botón de cada una (02/01/2027)
+    var nav = igual ? L[0].nav : mismoTipo && acc === 'rustico' ? { accion: 'pend_lista', empresa: 'patrimer' } : (mismoTipo && MOD[acc] ? { accion: 'avm_modulo', modulo: MOD[acc] } : L[0].nav);
     return { id: 'g:' + L.map(function(x) { return x.id; }).join('+'), fecha: L[0].fecha, title: L[0].title + ' (' + L.length + ')', body: L.map(function(x) { return '• ' + x.body; }).join('\n'), nav: nav };
   });
   out.sort(function(a, b) { return a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : (a.id < b.id ? -1 : 1); });
@@ -28657,7 +28666,7 @@ function pend_calcular() {
     if (typeof rus_pendientes === 'function') {
       var anio = new Date().getFullYear();
       rus_pendientes(anio).forEach(function(p) {
-        items.push({ icon: '🌾', t: 'Finca "' + p.nombre + '": revisar el IPC y facturar la renta de ' + anio, s: 'El contrato cumple año el ' + p.fecha.split('-').reverse().join('/') + ' · Renta de ' + (anio - 1) + ': ' + fmtE(p.estimado), accion: 'rustico', ref: p.ref, nombre: p.nombre, empresa: 'patrimer' });
+        items.push({ icon: '🌾', t: 'Finca "' + p.nombre + '": revisar el IPC y facturar la renta de ' + anio, s: 'El contrato cumple año el ' + p.fecha.split('-').reverse().join('/') + ' · Renta de ' + (anio - 1) + ': ' + fmtE(p.estimado), accion: 'rustico', ref: p.ref, nombre: p.nombre, anio: anio, empresa: 'patrimer' });
       });
     }
   } catch (e) {}
@@ -29927,7 +29936,7 @@ function pend_gestionar(i) {
     // Finca rústica sin importe del año → su Histórico
     showModule('inmuebles');
     setTimeout(function() {
-      if (typeof rus_verHistorico === 'function') rus_verHistorico(it.ref, it.nombre);
+      if (typeof rus_verHistorico === 'function') rus_verHistorico(it.ref, it.nombre, it.anio);
     }, 250);
   } else if (it.accion === 'nube') {
     pend_gestionarNube(); // PUNTO 232
@@ -29956,6 +29965,8 @@ function pend_gestionar(i) {
     avm_irRenta(it.anio); // 16/12/2026: avisos del móvil
   } else if (it.accion === 'avm_urb') {
     avm_irUrb(it);
+  } else if (it.accion === 'pend_lista') {
+    showModule('inicio'); setTimeout(function() { pend_render(); pend_abrirHoja(); }, 300); // 02/01/2027
   } else if (it.accion === 'avm_modulo') {
     showModule(it.modulo);
   } else if (it.accion === 'avisos_estado') {
