@@ -1894,6 +1894,13 @@ select.field-input option { background: var(--navy-mid); }
 .btn-confirm-del { background: rgba(224,85,85,0.1); color: var(--accent-red); border-color: rgba(224,85,85,0.3); }
 .btn-confirm-ok  { background: rgba(201,168,76,0.1); color: var(--accent-gold); border-color: rgba(201,168,76,0.3); }
 
+/* ─── LISTA DE AVISOS EN CURSO (02/01/2027) ─── */
+#elg-boton { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 101; display: flex; align-items: stretch; width: calc(100% - 32px); max-width: 420px; background: #5b8dee; border-radius: 24px; overflow: hidden; }
+#elg-boton button { background: none; border: none; color: #08142e; font-family: 'Rajdhani', sans-serif; font-weight: 700; cursor: pointer; }
+#elg-x { width: 52px; font-size: 17px; border-right: 1px solid rgba(8,20,46,.25) !important; }
+#elg-seguir { flex: 1; min-height: 46px; font-size: 16px; letter-spacing: .5px; padding-right: 52px; }
+body.elg-on .main { padding-bottom: 150px !important; }
+
 /* ─── TOAST ─── */
 .toast {
   position: fixed; top: 70px; left: 50%; transform: translateX(-50%);
@@ -2348,7 +2355,7 @@ window.addEventListener('online', _flushOutbox);
 // desaparezca en silencio. También muestra la versión del archivo que está
 // ejecutando ese aparato en ese momento, para poder descartar que un
 // aparato esté sirviendo una copia vieja guardada en caché.
-const BUILD_ID = '270102_04';
+const BUILD_ID = '270102_05';
 window.BUILD_ID = BUILD_ID;
 let _authOk = null; // null = comprobando todavía, true/false = resultado ya conocido
 let _authError = '';
@@ -19954,7 +19961,7 @@ const USUARIOS = {
 // Guardar/leer usuario activo
 function saveUsuario(key) { try{localStorage.setItem('pam_usuario',key)}catch(e){} }
 function loadUsuario()    { try{return localStorage.getItem('pam_usuario')}catch(e){return null} }
-function clearUsuario()   { try{localStorage.removeItem('pam_usuario')}catch(e){} }
+function clearUsuario()   { try{ elg_quitar(); }catch(e){} try{localStorage.removeItem('pam_usuario')}catch(e){} }
 function getRol()         { const u=loadUsuario(); return u && USUARIOS[u] ? USUARIOS[u].rol : null; }
 
 // ANOTADO 22/09/2026: mismo criterio que ya usa el selector de empresas
@@ -29909,23 +29916,59 @@ function pend_render() {
 // 02/01/2027 (Patry): todo aviso lleva "Gestionar" y va directo al sitio. Si un aviso
 // reúne varias cosas (7 contratos, 2 pisos…), sale una lista con el botón de cada una.
 // L: [{ t: texto, s: detalle (opcional), nav: {accion…} }]
+var _elg = null; // lista en curso: { titulo, lista, abiertas: {k: true} } — solo en memoria
 function pend_elegir(titulo, L) {
-  if (L.length === 1) { pend_ir(L[0].nav); return; }
+  // Una lista dentro de otra se abre en una sola
+  var P = []; (function plano(a) { a.forEach(function(x) { if (x && x.nav && x.nav.accion === 'elegir') plano(x.nav.lista || []); else if (x && x.nav) P.push(x); }); })(L);
+  if (!P.length) return;
+  if (P.length === 1) { pend_ir(P[0].nav); return; }
+  _elg = { titulo: titulo, lista: P, abiertas: {} };
+  elg_abrir();
+}
+function elg_quedan() { return _elg ? _elg.lista.length - Object.keys(_elg.abiertas).length : 0; }
+function elg_abrir() {
+  if (!_elg) return;
   var prev = document.getElementById('pend-elegir'); if (prev) prev.remove();
+  var q = elg_quedan(), n = _elg.lista.length;
   var capa = document.createElement('div'); capa.id = 'pend-elegir';
   capa.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:10060;display:flex;align-items:flex-end;justify-content:center;';
-  capa.onclick = function(ev) { if (ev.target === capa) capa.remove(); };
+  capa.onclick = function(ev) { if (ev.target === capa) { capa.remove(); elg_boton(); } };
   capa.innerHTML = '<div style="background:var(--navy-dark);border-radius:20px 20px 0 0;padding:20px 16px calc(24px + env(safe-area-inset-bottom));width:100%;max-width:480px;box-sizing:border-box;max-height:85vh;overflow:auto;">'
-    + '<div style="font-size:15px;font-weight:700;letter-spacing:.5px;color:var(--silver-bright);text-align:center;margin-bottom:12px;">' + sib_esc(titulo) + '</div>'
-    + L.map(function(x, k) {
-      var e = PEND_EMPRESAS[x.nav && x.nav.empresa] || { n: '', color: 'var(--silver-dim)' };
-      return '<div style="display:flex;align-items:center;gap:10px;padding:10px;margin:6px 0;border-radius:8px;border-left:4px solid ' + e.color + ';background:rgba(255,255,255,0.03);"><div style="flex:1;min-width:0;"><div style="font-size:13px;color:var(--silver-bright);line-height:1.35;">' + sib_esc(x.t) + '</div>' + (x.s ? '<div style="font-size:11px;color:var(--silver-dim);margin-top:2px;">' + sib_esc(x.s) + '</div>' : '') + '</div>'
-        + '<button class="btn-secondary" data-k="' + k + '" style="width:auto;flex-shrink:0;margin:0;padding:6px 12px;font-size:11px;">Gestionar →</button></div>';
+    + '<div style="font-size:15px;font-weight:700;letter-spacing:.5px;color:var(--silver-bright);text-align:center;">' + sib_esc(_elg.titulo) + '</div>'
+    + '<div style="font-size:12px;color:var(--silver-dim);text-align:center;margin:2px 0 12px;">' + (q < n ? 'Te queda' + (q === 1 ? '' : 'n') + ' ' + q + ' de ' + n : n + ' por gestionar') + '</div>'
+    + _elg.lista.map(function(x, k) {
+      var ya = !!_elg.abiertas[k], e = PEND_EMPRESAS[x.nav.empresa] || { color: 'var(--silver-dim)' };
+      return '<div style="display:flex;align-items:center;gap:10px;padding:10px;margin:6px 0;border-radius:8px;border-left:4px solid ' + (ya ? 'var(--green)' : e.color) + ';background:rgba(255,255,255,0.03);"><div style="flex:1;min-width:0;"><div style="font-size:13px;color:' + (ya ? 'var(--silver-dim)' : 'var(--silver-bright)') + ';line-height:1.35;">' + (ya ? '<b style="color:var(--green);">✓</b> ' : '') + sib_esc(x.t) + '</div>' + (ya || x.s ? '<div style="font-size:11px;color:var(--silver-dim);margin-top:2px;">' + (ya ? 'Ya abierto' : sib_esc(x.s)) + '</div>' : '') + '</div>'
+        + '<button class="btn-secondary" data-k="' + k + '" style="width:auto;flex-shrink:0;margin:0;padding:6px 12px;font-size:11px;">' + (ya ? 'Abrir otra vez' : 'Gestionar →') + '</button></div>';
     }).join('')
     + '<button class="btn-secondary" data-k="-1" style="margin-top:10px;">Cerrar</button></div>';
-  capa.querySelectorAll('button[data-k]').forEach(function(b) { b.onclick = function() { capa.remove(); var k = +b.dataset.k; if (k >= 0) pend_ir(L[k].nav); }; });
+  capa.querySelectorAll('button[data-k]').forEach(function(b) {
+    b.onclick = function() {
+      capa.remove(); var k = +b.dataset.k;
+      if (k < 0) { elg_boton(); return; }
+      var nav = _elg.lista[k].nav; _elg.abiertas[k] = true;
+      if (!elg_quedan()) _elg = null; // abierta la última: se acabó la lista
+      elg_boton(); pend_ir(nav);
+    };
+  });
   document.body.appendChild(capa);
 }
+// Botón flotante para volver a la lista. Va por debajo de las ventanas (z-index), así
+// que no tapa "Guardar" mientras se rellenan datos.
+function elg_boton() {
+  var b = document.getElementById('elg-boton'), q = elg_quedan();
+  document.body.classList.toggle('elg-on', q > 0);
+  if (!q) { if (b) b.remove(); return; }
+  if (!b) {
+    b = document.createElement('div'); b.id = 'elg-boton';
+    b.innerHTML = '<button id="elg-x" aria-label="Quitar la lista">✕</button><button id="elg-seguir"></button>';
+    document.body.appendChild(b);
+    b.querySelector('#elg-x').onclick = elg_quitar;
+    b.querySelector('#elg-seguir').onclick = elg_abrir;
+  }
+  b.querySelector('#elg-seguir').textContent = 'Te queda' + (q === 1 ? '' : 'n') + ' ' + q + ' · Seguir →';
+}
+function elg_quitar() { _elg = null; elg_boton(); }
 function pend_ir(nav) { if (!nav || !nav.accion) return; _pendItems.push(nav); pend_gestionar(_pendItems.length - 1); }
 function pend_gestionar(i) {
   var it = _pendItems[i];
