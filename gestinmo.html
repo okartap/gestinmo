@@ -1903,8 +1903,9 @@ select.field-input option { background: var(--navy-mid); }
   color: var(--silver-bright);
   /* BLINDAJE (25/08/2026): mismo motivo que #modal-pwd — un aviso siempre
   debe verse por encima de la pantalla de splash (z-index 900), o quedaría
-  tapado y parecería que no ha pasado nada. */
-  z-index: 950;
+  tapado y parecería que no ha pasado nada. 02/01/2027: también por encima de
+  las ventanas emergentes (10000). */
+  z-index: 100000;
   opacity: 0; transition: opacity 0.25s; pointer-events: none;
   white-space: nowrap;
 }
@@ -2346,7 +2347,7 @@ window.addEventListener('online', _flushOutbox);
 // desaparezca en silencio. También muestra la versión del archivo que está
 // ejecutando ese aparato en ese momento, para poder descartar que un
 // aparato esté sirviendo una copia vieja guardada en caché.
-const BUILD_ID = '261230_05';
+const BUILD_ID = '270102_01';
 window.BUILD_ID = BUILD_ID;
 let _authOk = null; // null = comprobando todavía, true/false = resultado ya conocido
 let _authError = '';
@@ -7723,9 +7724,11 @@ con editar/borrar en cada línea. -->
         <button onclick="alqmen_mesSiguiente()" style="background:var(--navy-dark);border:1px solid var(--border);border-radius:8px;color:var(--silver-bright);font-size:16px;width:34px;height:34px;cursor:pointer;">›</button>
       </div>
       <div id="alqmen-aviso-copia" style="display:none;font-size:11px;color:var(--text-secondary);margin-bottom:8px;"></div>
-      <div id="alqmen-filas" oninput="alqmen_totales()"></div>
+      <div id="alqmen-filas" oninput="alqmen_totales();alqmen_estado(true)"></div>
       <!-- 03/12/2026 (Patry): total bruto y neto del mes (neto = alquileres − comunidades de esta pantalla) -->
       <div id="alqmen-totales" style="display:flex;justify-content:space-around;text-align:center;background:rgba(0,0,0,.18);border-radius:10px;padding:9px 6px;margin:2px 0 10px;"></div>
+      <!-- 02/01/2027 (Patry): que se vea si el mes está guardado o no -->
+      <div id="alqmen-estado" style="font-size:12.5px;font-weight:700;text-align:center;margin:2px 0 6px;"></div>
       <button onclick="alqmen_guardarMes()" style="width:100%;background:rgba(76,175,130,0.15);border:1px solid rgba(76,175,130,0.4);border-radius:10px;color:var(--accent-green);font-family:'Rajdhani',sans-serif;font-size:13px;font-weight:700;letter-spacing:1px;padding:10px;cursor:pointer;margin-top:4px;">Guardar este mes</button>
       <div style="font-size:11px;color:var(--text-secondary);margin-top:10px;">💡 Navega con ‹ › a cualquier mes para corregir un dato ya guardado. Si el mes que ves aún no tiene nada guardado, se rellena solo con lo del mes anterior para que solo tengas que revisar y guardar.</div>
     </div>
@@ -15668,6 +15671,7 @@ function rus_guardarAnio() {
   if (typeof fac_renderGraficas === 'function') fac_renderGraficas();
   if (typeof dash_render === 'function') dash_render();
   if (typeof rus_renderAvisoPendiente === 'function') rus_renderAvisoPendiente();
+  showToast('✓ Importe de ' + anio + ' guardado', 'success'); // 02/01/2027
 }
 
 // ─── PUNTO 16: aviso de rústico pendiente de cobrar, en Cobros ──────────
@@ -32461,6 +32465,7 @@ function alqmen_render() {
   });
   cont.innerHTML = html;
   try { alqmen_totales(); } catch (eT) {} // 03/12/2026
+  alqmen_estado(false);
   var avisoEl = document.getElementById('alqmen-aviso-copia');
   if (hayCopiados) {
     avisoEl.style.display = 'block';
@@ -32468,6 +32473,18 @@ function alqmen_render() {
   } else {
     avisoEl.style.display = 'none';
   }
+}
+// 02/01/2027 (Patry): dice si el mes que se ve está guardado. "editado": acaba de
+// cambiar una casilla y todavía no ha pulsado Guardar.
+function alqmen_mesGuardado() {
+  var regs = inm_alqMenLoad(), inms = alqmen_inmActivos();
+  return inms.length > 0 && inms.every(function(x) { return regs.some(function(r) { return !r.deleted && inm_recEs(r, x.idx) && r.mes === alqmen_mes; }); });
+}
+function alqmen_estado(editado) {
+  var el = document.getElementById('alqmen-estado'); if (!el) return;
+  var ok = !editado && alqmen_mesGuardado();
+  el.textContent = ok ? '✓ ' + mesNombre(alqmen_mes) + ' guardado' : (editado ? 'Cambios sin guardar' : mesNombre(alqmen_mes) + ' sin guardar');
+  el.style.color = ok ? 'var(--accent-green)' : 'var(--accent-amber)';
 }
 function alqmen_totales() {
   var box = document.getElementById('alqmen-totales'); if (!box) return;
@@ -32532,6 +32549,9 @@ function alqmen_guardarMes(forzar) {
   alqmen_render();
   if (typeof renta_renderAlquileres === 'function') renta_renderAlquileres();
   if (typeof renta_calcPrevision === 'function') renta_calcPrevision();
+  // 02/01/2027 (Patry): confirmación, comprobando antes que ha quedado escrito
+  if (alqmen_mesGuardado()) showToast('✓ ' + mesNombre(alqmen_mes) + ' guardado', 'success');
+  else avisar('No se ha podido guardar ' + mesNombre(alqmen_mes) + '. Inténtalo otra vez.');
 }
 
 // PUNTO 247 (05/10/2026) — CORRECCIÓN DE UNA SOLA VEZ, autorizada por Patry:
@@ -32623,6 +32643,7 @@ function segibi_guardarAnio() {
   });
   inm_seguroIbiSave(registros);
   segibi_render();
+  showToast('✓ Seguro e IBI de ' + segibi_anio + ' guardados', 'success'); // 02/01/2027
 }
 
 // ── Capital mobiliario (desde Finanzas patricio) ───────────────────────────
