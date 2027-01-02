@@ -2355,7 +2355,7 @@ window.addEventListener('online', _flushOutbox);
 // desaparezca en silencio. También muestra la versión del archivo que está
 // ejecutando ese aparato en ese momento, para poder descartar que un
 // aparato esté sirviendo una copia vieja guardada en caché.
-const BUILD_ID = '270102_06';
+const BUILD_ID = '270102_07';
 window.BUILD_ID = BUILD_ID;
 let _authOk = null; // null = comprobando todavía, true/false = resultado ya conocido
 let _authError = '';
@@ -15620,7 +15620,7 @@ function rus_verHistorico(ref, nombre, anio) {
   if (anio) {
     var h = rus_loadHistorico(), d = (h[String(anio)] || {})[ref], ant = (h[String(anio - 1)] || {})[ref] || {};
     rus_prepararEdicion(anio, d ? d.importe : '', d && d.mes ? d.mes : parseInt(rus_fechaCobro(ref, anio, ant.mes).slice(5, 7), 10));
-    document.getElementById('rus-form-importe').scrollIntoView({ block: 'center' });
+    document.getElementById(document.getElementById('rus-ipc').style.display === 'block' ? 'rus-ipc' : 'rus-form-importe').scrollIntoView({ block: 'center' });
   }
 }
 
@@ -15644,7 +15644,7 @@ function rus_renderModalContent() {
     if (d) {
       total += d.importe;
       var mesTxt = d.mes ? RUS_MESES_NOMBRE[parseInt(d.mes)] : '<span style="color:var(--silver-dim);">Jul/Ago (est.)</span>';
-      html += '<tr><td style="font-size:13px;color:var(--silver-bright);padding:5px 0;">' + anio + '</td><td style="font-size:12px;color:var(--silver-dim);padding:5px 0;">' + mesTxt + '</td><td style="text-align:right;font-size:13px;color:var(--accent-green);font-weight:600;">' + fmtGlobal(d.importe) + ' €</td><td style="text-align:right;padding-left:8px;"><span style="cursor:pointer;font-size:13px;" onclick="rus_prepararEdicion(\'' + anio + '\',' + d.importe + ',\'' + (d.mes || '') + '\')" title="Editar">✎</span></td></tr>';
+      html += '<tr><td style="font-size:13px;color:var(--silver-bright);padding:5px 0;">' + anio + '</td><td style="font-size:12px;color:var(--silver-dim);padding:5px 0;">' + mesTxt + '</td><td style="text-align:right;font-size:13px;color:var(--accent-green);font-weight:600;white-space:nowrap;">' + fmtGlobal(d.importe) + ' €' + rus_subidaTxt(hist, ref, anio) + '</td><td style="text-align:right;padding-left:8px;"><span style="cursor:pointer;font-size:13px;" onclick="rus_prepararEdicion(\'' + anio + '\',' + d.importe + ',\'' + (d.mes || '') + '\')" title="Editar">✎</span></td></tr>';
     }
   });
   if (total === 0) {
@@ -15655,25 +15655,59 @@ function rus_renderModalContent() {
   html += '</table>';
   html += '<div style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px;">';
   html += '<div style="font-size:12px;font-weight:700;color:var(--silver-bright);margin-bottom:8px;">Añadir / corregir un año</div>';
-  html += '<div class="mfield"><div class="mflabel">Año</div><input class="minput" id="rus-form-anio" type="number" inputmode="numeric"></div>';
+  html += '<div class="mfield"><div class="mflabel">Año</div><input class="minput" id="rus-form-anio" type="number" inputmode="numeric" oninput="rus_ipcCalc(false)"></div>';
   html += '<div class="mfield"><div class="mflabel">Mes de cobro</div><select class="minput" id="rus-form-mes">';
   html += '<option value="">-- Selecciona --</option>';
   for (var mm = 1; mm <= 12; mm++) { html += '<option value="' + mm + '">' + RUS_MESES_NOMBRE[mm] + '</option>'; }
   html += '</select></div>';
-  html += '<div class="mfield"><div class="mflabel">Importe (€)</div><input class="minput" id="rus-form-importe" type="text" inputmode="decimal"></div>';
+  // 02/01/2027 (Patry): se escribe la subida y el importe sale solo (boceto aprobado)
+  html += '<div id="rus-ipc" style="display:none;background:var(--navy-dark);border:1px solid #5b8dee;border-radius:12px;padding:14px;margin-bottom:10px;text-align:center;">'
+    + '<div style="font-size:14px;font-weight:700;color:#8fb2ff;">Calcular con el IPC</div>'
+    + '<div style="font-size:12px;color:var(--silver-dim);margin:8px 0 4px;">Subida (%)</div>'
+    + '<input id="rus-ipc-pct" type="text" inputmode="decimal" autocomplete="off" oninput="rus_ipcCalc(true)" style="width:100%;box-sizing:border-box;background:var(--navy-mid);border:1px solid var(--border);border-radius:10px;color:var(--silver-bright);font-family:\'Rajdhani\',sans-serif;font-size:16px;font-weight:600;padding:10px;text-align:center;">'
+    + '<div id="rus-ipc-cuenta" style="font-size:12px;color:var(--silver-dim);margin-top:8px;"></div>'
+    + '<div id="rus-ipc-nueva" style="font-size:26px;font-weight:700;color:var(--accent-green);line-height:1.25;"></div>'
+    + '<div id="rus-ipc-dif" style="font-size:12px;color:var(--silver-dim);"></div></div>';
+  html += '<div class="mfield"><div class="mflabel">Importe (€)</div><input class="minput" id="rus-form-importe" type="text" inputmode="decimal" oninput="this.dataset.ipc=\'\'" onfocus="numMiles_alEnfocar(this)" onblur="numMiles_alSalirDinero(this)"></div>';
   html += '<button class="btn1" onclick="rus_guardarAnio()">Guardar</button>';
   html += '</div>';
   document.getElementById('rus-hist-content').innerHTML = html;
 }
+// Lo que subió la renta respecto al año anterior, para la tabla (" +3,2 %")
+function rus_subidaTxt(hist, ref, anio) {
+  var a = (hist[anio] || {})[ref], b = (hist[String(anio - 1)] || {})[ref];
+  if (!a || !b || !(a.importe > 0) || !(b.importe > 0)) return '';
+  var p = Math.round((a.importe / b.importe - 1) * 1000) / 10;
+  return ' <span style="font-size:11px;font-weight:400;color:var(--silver-dim);">' + (p > 0 ? '+' : p < 0 ? '−' : '') + String(Math.abs(p)).replace('.', ',') + ' %</span>';
+}
+// Renta nueva = importe del año anterior al del formulario + la subida. El importe solo
+// se rellena al escribir el porcentaje (escribir = true); luego se puede corregir a mano.
+function rus_ipcCalc(escribir) {
+  var caja = document.getElementById('rus-ipc'); if (!caja) return;
+  var q = function(id) { return document.getElementById(id); };
+  var anio = parseInt(q('rus-form-anio').value, 10), d = anio ? (rus_loadHistorico()[String(anio - 1)] || {})[RUS_MODAL_REF] : null, base = d ? d.importe || 0 : 0;
+  caja.style.display = base > 0 ? 'block' : 'none';
+  var txt = String(q('rus-ipc-pct').value || '').trim().replace('%', '').trim().replace(',', '.'), ok = /^-?\d+(\.\d*)?$|^-?\.\d+$/.test(txt), pct = ok ? parseFloat(txt) : 0;
+  q('rus-ipc-nueva').textContent = ''; q('rus-ipc-dif').textContent = '';
+  if (!(base > 0)) return;
+  if (!ok) { if (q('rus-form-importe').dataset.ipc === '1') q('rus-form-importe').value = ''; q('rus-ipc-cuenta').textContent = 'Renta de ' + (anio - 1) + ': ' + fmtGlobal(base) + ' €'; return; }
+  var nueva = Math.round(base * (1 + pct / 100) * 100) / 100, dif = Math.round((nueva - base) * 100) / 100;
+  q('rus-ipc-cuenta').textContent = fmtGlobal(base) + ' € ' + (pct < 0 ? '−' : '+') + ' ' + String(Math.abs(pct)).replace('.', ',') + ' %';
+  q('rus-ipc-nueva').textContent = fmtGlobal(nueva) + ' €';
+  q('rus-ipc-dif').textContent = fmtGlobal(Math.abs(dif)) + ' € ' + (dif < 0 ? 'menos' : 'más') + ' al año';
+  if (escribir || q('rus-form-importe').dataset.ipc === '1') { q('rus-form-importe').value = fmtGlobal(nueva); q('rus-form-importe').dataset.ipc = '1'; }
+}
 
 function rus_prepararEdicion(anio, importe, mes) {
   document.getElementById('rus-form-anio').value = anio;
-  document.getElementById('rus-form-importe').value = importe === '' || importe == null ? '' : String(importe).replace('.', ','); // 22/10/2026
+  document.getElementById('rus-form-importe').value = importe === '' || importe == null ? '' : numMiles_fmtDinero(importe);
   var selMes = document.getElementById('rus-form-mes');
   if (selMes) selMes.value = mes || '';
+  var pc = document.getElementById('rus-ipc-pct'), im = document.getElementById('rus-form-importe');
+  if (pc) { pc.value = ''; im.dataset.ipc = ''; rus_ipcCalc(false); }
 }
 
-function rus_guardarAnio() {
+function rus_guardarAnio(seguro) {
   if (bloqueaSiViewer('Guardar el importe de una finca rústica')) return;
   var anioEl = document.getElementById('rus-form-anio');
   var impEl = document.getElementById('rus-form-importe');
@@ -15685,6 +15719,13 @@ function rus_guardarAnio() {
   if (importe <= 0) { avisar('Indica el importe.'); return; }
   if (!mes) { avisar('Indica el mes de cobro.'); return; }
   var hist = rus_loadHistorico();
+  // 02/01/2027: un importe muy distinto al del año anterior suele ser una coma mal puesta
+  var ant = ((hist[String(anio - 1)] || {})[RUS_MODAL_REF] || {}).importe || 0;
+  if (seguro !== true && ant > 0 && (importe < ant * 0.5 || importe > ant * 2)) {
+    showConfirm('⚠️', '¿Es correcto el importe?', 'Vas a guardar ' + fmtGlobal(importe) + ' € y en ' + (anio - 1) + ' fueron ' + fmtGlobal(ant) + ' €.', [
+      { label: 'Revisar', cls: 'c', fn: function() {} }, { label: 'Guardar igualmente', cls: 'g', fn: function() { rus_guardarAnio(true); } }]);
+    return;
+  }
   if (!hist[anio]) hist[anio] = {};
   hist[anio][RUS_MODAL_REF] = { nombre: RUS_MODAL_NOMBRE, importe: importe, mes: mes };
   localStorage.setItem(RUS_HIST_KEY, JSON.stringify(hist));
