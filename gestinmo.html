@@ -2347,7 +2347,7 @@ window.addEventListener('online', _flushOutbox);
 // desaparezca en silencio. También muestra la versión del archivo que está
 // ejecutando ese aparato en ese momento, para poder descartar que un
 // aparato esté sirviendo una copia vieja guardada en caché.
-const BUILD_ID = '270102_01';
+const BUILD_ID = '270102_02';
 window.BUILD_ID = BUILD_ID;
 let _authOk = null; // null = comprobando todavía, true/false = resultado ya conocido
 let _authError = '';
@@ -15682,6 +15682,16 @@ function rus_guardarAnio() {
 // cuanto se guarda el importe real de una finca (rus_guardarAnio), esa
 // finca deja de aparecer aquí; si no queda ninguna pendiente, el aviso
 // entero desaparece solo — no hay que quitarlo a mano.
+// 02/01/2027 (Patry): se factura al cumplir el año del contrato, así que cada finca
+// sale 5 días antes de esa fecha (para revisar el IPC y calcular la renta nueva) y
+// no desde el 1 de enero. Sin contrato activo: el día 1 del mes en que se cobró.
+var RUS_DIAS_AVISO = 5;
+function rus_fechaCobro(ref, anio, mes) {
+  var cs = []; try { cs = JSON.parse(localStorage.getItem('contratos:lista') || '[]') || []; } catch (e) {}
+  var c = cs.filter(function(x) { return x && !x.deleted && x.estado === 'activo' && x.ref === ref && (x.tipo === 'rustica' || x.tipo === 'rusticatemp') && /^\d{4}-\d{2}-\d{2}/.test(x.inicio || ''); })
+    .sort(function(a, b) { return String(b.inicio).localeCompare(String(a.inicio)); })[0];
+  return anio + (c ? String(c.inicio).slice(4, 10) : '-' + String(parseInt(mes, 10) || 7).padStart(2, '0') + '-01');
+}
 function rus_pendientes(anio) {
   var hist = rus_loadHistorico();
   var base = hist[String(anio - 1)] || {};
@@ -15689,7 +15699,8 @@ function rus_pendientes(anio) {
   var pend = [];
   Object.keys(base).forEach(function(ref) {
     if (!actual[ref]) {
-      pend.push({ ref: ref, nombre: base[ref].nombre, estimado: base[ref].importe || 0 });
+      var f = rus_fechaCobro(ref, anio, base[ref].mes), p = f.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2] - RUS_DIAS_AVISO);
+      if (new Date() >= d) pend.push({ ref: ref, nombre: base[ref].nombre, estimado: base[ref].importe || 0, fecha: f });
     }
   });
   return pend;
@@ -24752,7 +24763,7 @@ AVM_GEN.push(function copiaDrive(hoy, fin) {
 });
 // ── Parte 4 de los avisos del móvil (16/12/2026) ─────────────────────────
 // 28 · Fincas rústicas (se cobran una vez al año, en el aniversario del inicio del contrato):
-//      7 días antes ("¿renovar o actualizar el IPC?") y 7 días después si falta el cobro de ese año
+//      5 días antes (7 hasta el 02/01/2027) para revisar el IPC y 7 días después si falta el cobro de ese año
 AVM_GEN.push(function rusticas(hoy, fin) {
   var out = [], hist = (typeof rus_loadHistorico === 'function') ? rus_loadHistorico() : {}, inmPorRef = pend_inmPorRef();
   (JSON.parse(localStorage.getItem('contratos:lista') || '[]') || []).forEach(function(c) {
@@ -24762,9 +24773,9 @@ AVM_GEN.push(function rusticas(hoy, fin) {
     var emp = pend_empresaContrato(c, inmPorRef), y0 = parseInt(hoy.slice(0, 4), 10);
     [y0 - 1, y0, y0 + 1].forEach(function(y) {
       if (y <= parseInt(p[0], 10)) return;
-      var aniv = y + '-' + p[1] + '-' + p[2], fAntes = avm_suma(aniv, -7), fDesp = avm_suma(aniv, 7);
+      var aniv = y + '-' + p[1] + '-' + p[2], fAntes = avm_suma(aniv, -RUS_DIAS_AVISO), fDesp = avm_suma(aniv, 7);
       if (c.fin && aniv > String(c.fin).slice(0, 10)) return;
-      if (fAntes >= hoy && fAntes <= fin) out.push({ id: 'rus:' + c.id + ':' + y + ':a', fecha: fAntes, title: '🌾 Finca rústica', body: 'En 7 días cumple el contrato de la finca «' + nombre + '». ¿Toca renovarlo o actualizar el IPC?', nav: { accion: 'contrato', id: c.id, empresa: emp } });
+      if (fAntes >= hoy && fAntes <= fin) out.push({ id: 'rus:' + c.id + ':' + y + ':a', fecha: fAntes, title: '🌾 Finca rústica', body: 'En ' + RUS_DIAS_AVISO + ' días cumple año el contrato de la finca «' + nombre + '». Toca revisar el IPC y calcular la nueva renta.', nav: { accion: 'contrato', id: c.id, empresa: emp } });
       var cobrado = !!(hist[String(y)] && hist[String(y)][c.ref]);
       var est = 0; Object.keys(hist).sort().forEach(function(k) { if (+k < y && hist[k] && hist[k][c.ref]) est = numES(hist[k][c.ref].importe) || est; });
       if (!cobrado && fDesp >= hoy && fDesp <= fin) out.push({ id: 'rus:' + c.id + ':' + y + ':c', fecha: fDesp, title: '🌾 Finca rústica', body: 'Falta el cobro de ' + y + ' de la finca «' + nombre + '»' + (est ? ' (estimado ~' + avm_eur(est) + ')' : '') + '.', nav: { accion: 'rustico', ref: c.ref, nombre: nombre, empresa: 'patrimer' } });
@@ -28646,7 +28657,7 @@ function pend_calcular() {
     if (typeof rus_pendientes === 'function') {
       var anio = new Date().getFullYear();
       rus_pendientes(anio).forEach(function(p) {
-        items.push({ icon: '🌾', t: 'Finca "' + p.nombre + '" sin importe de rústico de ' + anio, s: 'Estimado según ' + (anio - 1) + ': ~' + fmtE(p.estimado), accion: 'rustico', ref: p.ref, nombre: p.nombre, empresa: 'patrimer' });
+        items.push({ icon: '🌾', t: 'Finca "' + p.nombre + '": revisar el IPC y facturar la renta de ' + anio, s: 'El contrato cumple año el ' + p.fecha.split('-').reverse().join('/') + ' · Renta de ' + (anio - 1) + ': ' + fmtE(p.estimado), accion: 'rustico', ref: p.ref, nombre: p.nombre, empresa: 'patrimer' });
       });
     }
   } catch (e) {}
