@@ -2140,6 +2140,7 @@ const DATA_KEYS = [
   'patricio:emergencia', // 12/11/2026: "Si me pasa algo"
   'fin:prestamos:patricio', 'fin:prestamos:patrimer', // 13/11/2026: préstamos que he dado
   'fin:letras:patrimer', // 16/12/2026: Letras del Tesoro (solo Patrimer)
+  'fin:ordenes:patricio', 'fin:ordenes:patrimer', // 02/01/2027: órdenes de fondos pendientes de ejecutar
   'fin:hipotecas:patricio', 'fin:hipotecas:patrimer', 'fin:hist_etapas:patricio', 'fin:hist_etapas:patrimer', // 02/12/2026: hipotecas y etapas del Histórico
   'app:fix_ctr_viv01_dup_v1', // 11/11/2026: contrato duplicado en VIV01 borrado
   // PUNTO 97 (05/09/2026): alquileres mensuales (alquiler+comunidad por
@@ -2365,7 +2366,7 @@ window.addEventListener('online', _flushOutbox);
 // desaparezca en silencio. También muestra la versión del archivo que está
 // ejecutando ese aparato en ese momento, para poder descartar que un
 // aparato esté sirviendo una copia vieja guardada en caché.
-const BUILD_ID = '270102_10';
+const BUILD_ID = '270102_11';
 window.BUILD_ID = BUILD_ID;
 let _authOk = null; // null = comprobando todavía, true/false = resultado ya conocido
 let _authError = '';
@@ -3008,7 +3009,7 @@ function _esListaPorIdClave(key) {
   // desde el primer día (nunca ha vivido sin este blindaje) — cada
   // documento ya nace con un id propio (ver inmdoc_guardar), igual que
   // Clientes/Documentos.
-  return key === 'fin:prestamos:patricio' || key === 'fin:prestamos:patrimer' || key === 'fin:letras:patrimer' || key === 'fin:hipotecas:patricio' || key === 'fin:hipotecas:patrimer' || key === 'fin:hist_etapas:patricio' || key === 'fin:hist_etapas:patrimer' || key === 'clientes:lista' || key === 'documentos:lista' || key === 'fin:patrimonio_financiero:patricio' || key === 'kurra:movimientos' || key === 'personas:movimientos' || key === 'ingresos:otros:patricio' || key === 'inmuebles:documentos' || key === 'inmuebles:administradores' || key === 'trading:capital_inicial' || key === 'renta:dividendos_manuales' || key === 'renta:certificados' || key === 'fin:divcal_ajustes' || key === 'renta:intereses_cuenta' || key === 'fin:caja_movs' || key === 'fin:tesoreria_manual' || key === 'inmuebles:incidencias' || key === 'contratos:actas';
+  return key === 'fin:prestamos:patricio' || key === 'fin:prestamos:patrimer' || key === 'fin:letras:patrimer' || key === 'fin:ordenes:patricio' || key === 'fin:ordenes:patrimer' || key === 'fin:hipotecas:patricio' || key === 'fin:hipotecas:patrimer' || key === 'fin:hist_etapas:patricio' || key === 'fin:hist_etapas:patrimer' || key === 'clientes:lista' || key === 'documentos:lista' || key === 'fin:patrimonio_financiero:patricio' || key === 'kurra:movimientos' || key === 'personas:movimientos' || key === 'ingresos:otros:patricio' || key === 'inmuebles:documentos' || key === 'inmuebles:administradores' || key === 'trading:capital_inicial' || key === 'renta:dividendos_manuales' || key === 'renta:certificados' || key === 'fin:divcal_ajustes' || key === 'renta:intereses_cuenta' || key === 'fin:caja_movs' || key === 'fin:tesoreria_manual' || key === 'inmuebles:incidencias' || key === 'contratos:actas';
 }
 
 // PUNTO 160 (10/09/2026): los 3 Históricos de Facturación nunca tienen dos
@@ -6896,6 +6897,7 @@ no interferir con él. Ver det_padronAbrirBaja()/det_padronConfirmarBaja(). -->
     </div>
     <div id="fin-fondos-body">
     <div id="fin-fondos-lista"></div>
+    <div id="fin-ordenes"></div><!-- 02/01/2027: órdenes pendientes de ejecutar -->
     <!-- PUNTO 163 (10/09/2026): mismo estilo que "Total Liquidez" (punto 151)
     — una sola línea centrada, en verde y más grande — a petición tuya,
     extendido también a Acciones y Urbanitae más abajo. -->
@@ -7349,6 +7351,11 @@ abierto. -->
     <div id="fin-fondo-save-campos" style="display:none;">
       <div class="mfield"><div class="mflabel">Saveback mensual (euros)</div><input class="minput" id="fin-fondo-save-importe" type="text" inputmode="decimal" onfocus="numMiles_alEnfocar(this)" onblur="numMiles_alSalirDinero(this)"></div>
       <div class="form-hint" style="margin:-4px 2px 10px;">Se cobra el día 1 del mes siguiente; ese día te saldrá un aviso para confirmarlo. Al activarlo se apuntan los cobros de este año ya recibidos (sin sumarlos al "Aportado", que ya los incluye).</div>
+    </div>
+    <!-- 02/01/2027: fondo monetario → cuenta como liquidez, no como invertido -->
+    <div class="mfield" style="display:flex;align-items:center;gap:10px;">
+      <input type="checkbox" id="fin-fondo-monetario" style="width:18px;height:18px;flex-shrink:0;">
+      <label for="fin-fondo-monetario" style="font-size:13px;font-weight:700;color:var(--silver-bright);cursor:pointer;">Es fondo monetario (cuenta como liquidez)</label>
     </div>
     <!-- 08/11/2026: plan de pensiones → reducción en la Renta (máx. 1.500 €/año) -->
     <div class="mfield" style="display:flex;align-items:center;gap:10px;">
@@ -8595,6 +8602,7 @@ const BACKUP_KEYS = [
   'patricio:emergencia', // 12/11/2026: "Si me pasa algo"
   'fin:prestamos:patricio', 'fin:prestamos:patrimer', // 13/11/2026: préstamos que he dado
   'fin:letras:patrimer', // 16/12/2026: Letras del Tesoro (solo Patrimer)
+  'fin:ordenes:patricio', 'fin:ordenes:patrimer', // 02/01/2027: órdenes de fondos pendientes de ejecutar
   'fin:hipotecas:patricio', 'fin:hipotecas:patrimer', 'fin:hist_etapas:patricio', 'fin:hist_etapas:patrimer', // 02/12/2026: hipotecas y etapas del Histórico
   'app:fix_ctr_viv01_dup_v1', // 11/11/2026: contrato duplicado en VIV01 borrado
   // PUNTO 97 (05/09/2026): alquileres mensuales y seguro/IBI por inmueble.
@@ -22255,6 +22263,7 @@ function fin_guardarAccion() {
 
 // --- FONDOS ---
 function fin_renderFondos() {
+  try { ord_render(); } catch (eOr) { console.warn('Órdenes:', eOr.message); } // 02/01/2027
   var data = fin_load('fin:fondos');
   var lista = document.getElementById('fin-fondos-lista');
   var totEl = document.getElementById('fin-fondos-total');
@@ -22282,7 +22291,7 @@ function fin_renderFondos() {
     html += '<div class="fin-card" style="padding:10px;">';
     html += fin_filaCompacta({ editar: 'fin_editarFondo(' + i + ')', quitar: 'fin_borrarFondo(' + i + ')',
       nombre: notas_esc(f.nombre || 'Fondo'),
-      sub: [notas_esc(f.gestora || ''), (FIN_CUENTA_LABEL[f.cuenta] || '') !== (f.gestora || '') ? (FIN_CUENTA_LABEL[f.cuenta] || '') : '', fin_haceDiasCorto(f.valorFecha || f.updatedAt)].filter(Boolean).join(' · '),
+      sub: [notas_esc(f.gestora || ''), (FIN_CUENTA_LABEL[f.cuenta] || '') !== (f.gestora || '') ? (FIN_CUENTA_LABEL[f.cuenta] || '') : '', f.monetario ? '💧 monetario' : '', fin_haceDiasCorto(f.valorFecha || f.updatedAt)].filter(Boolean).join(' · '),
       importe: fin_fmt(val) });
     html += '<div style="margin-left:26px;">';
     html += '<div style="display:flex;justify-content:space-between;gap:8px;margin-top:6px;font-size:11.5px;flex-wrap:wrap;"><span style="color:var(--text-secondary);">Aportado <b style="color:var(--silver-bright);">' + fin_fmt(ap) + '</b></span><span style="font-weight:700;white-space:nowrap;color:' + (pl >= 0 ? 'var(--accent-green)' : '#e57373') + ';">' + (pl >= 0 ? '+' : '') + fin_fmt(pl) + ' (' + fin_fmtPct(plp) + ')</span></div>';
@@ -22303,6 +22312,7 @@ function fin_renderFondos() {
   fin_renderUltimaActualizacion();
 }
 function fin_nuevoFondo() {
+  document.getElementById('fin-fondo-monetario').checked = false; // 02/01/2027
   document.getElementById('fin-fondo-nombre').value = '';
   document.getElementById('fin-fondo-gestora').value = '';
   document.getElementById('fin-fondo-cuenta').value = '';
@@ -22335,6 +22345,7 @@ function fin_editarFondo(idx) {
   fin_toggleSaveCampos();
   // 08/11/2026: plan de pensiones
   document.getElementById('fin-fondo-pp').checked = !!f.esPlanPensiones;
+  document.getElementById('fin-fondo-monetario').checked = !!f.monetario; // 02/01/2027
   var _ppA = fin_ppAportadoAnio(f, new Date().getFullYear());
   document.getElementById('fin-fondo-pp-anio').value = _ppA ? numMiles_fmtDinero(_ppA) : '';
   fin_togglePpCampos();
@@ -22392,6 +22403,8 @@ function fin_guardarFondo() {
   obj.esPlanPensiones = !!(document.getElementById('fin-fondo-pp') && document.getElementById('fin-fondo-pp').checked);
   obj.ppAnio = (_prevF && _prevF.ppAnio) ? JSON.parse(JSON.stringify(_prevF.ppAnio)) : {};
   if (_prevF && _prevF.ppConf) obj.ppConf = _prevF.ppConf;
+  obj.monetario = document.getElementById('fin-fondo-monetario').checked; // 02/01/2027: cuenta como liquidez
+  if (obj.monetario && obj.esPlanPensiones) { avisar('Un plan de pensiones no puede contar como liquidez: desmarca una de las dos casillas.'); return; }
   if (obj.esPlanPensiones) {
     var _ppY = String(new Date().getFullYear()), _ppTxt = document.getElementById('fin-fondo-pp-anio').value;
     var _ppAntes = _prevF ? fin_ppAportadoAnio(_prevF, _ppY) : 0, _ppNuevo = parseImporteFlexible(_ppTxt) || 0;
@@ -25121,6 +25134,210 @@ function avm_calcular() {
   out.sort(function(a, b) { return a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : (a.id < b.id ? -1 : 1); });
   return out;
 }
+// ═══════════════════════════════════════════════════════════════════════
+// 02/01/2027 (Patry): ⏳ ÓRDENES DE FONDOS PENDIENTES DE EJECUTAR
+// Se apunta la orden dada en el banco; mientras está pendiente NO cuenta como
+// fondo (el dinero sigue en el saldo de la cuenta). Cuando Patry dice que se ha
+// ejecutado, la app crea el fondo (o suma la aportación al que ya existe) y baja
+// el saldo de la cuenta en el mismo paso, para no contar el dinero dos veces.
+// Datos: 'fin:ordenes:<empresa>' (lista por id, se sincroniza):
+//   { id, fondoId (si es un fondo que ya existe), nombre, gestora, monetario,
+//     importe, cuentaId, fecha, avisar, estado: pendiente|ejecutada|cancelada }
+// Aviso: a los 3 días de la orden; con "Aún no", 2 días después.
+// ═══════════════════════════════════════════════════════════════════════
+var ORD_DIAS_1 = 3, ORD_DIAS_2 = 2, _ordEd = null, _ordSaldoTocado = false;
+function ord_con(emp, fn) { var p = window._finEmpForzada; window._finEmpForzada = emp; try { return fn(); } finally { window._finEmpForzada = p; } }
+function ord_todas(emp) { return ord_con(emp, function() { return fin_load('fin:ordenes'); }); }
+function ord_pendientes(emp) { return ord_todas(emp).filter(function(o) { return o && !o.deleted && o.estado === 'pendiente'; }); }
+function ord_guardarLista(emp, o) {
+  var l = ord_todas(emp), i = l.findIndex(function(x) { return x && x.id === o.id; });
+  o.updatedAt = new Date().toISOString();
+  if (i >= 0) l[i] = o; else l.push(o);
+  ord_con(emp, function() { fin_save('fin:ordenes', l); });
+}
+function ord_busca(emp, id) { return ord_todas(emp).filter(function(x) { return x && x.id === id; })[0] || null; }
+function ord_cuenta(emp, id) { return ord_con(emp, function() { return fin_visibles('fin:cuentas').filter(function(c) { return c.id === id; })[0] || null; }); }
+function ord_r2(v) { return Math.round((parseFloat(v) || 0) * 100) / 100; }
+function ord_fecha(f) { return String(f || '').split('-').reverse().join('/'); }
+function ord_nombre(emp, o) {
+  if (!o.fondoId) return o.nombre;
+  var f = ord_con(emp, function() { return fin_visibles('fin:fondos').filter(function(x) { return x.id === o.fondoId; })[0]; });
+  return f ? f.nombre : o.nombre;
+}
+function ord_render() {
+  var caja = document.getElementById('fin-ordenes'); if (!caja) return;
+  var emp = fin_emp(), adm = !(typeof getRol === 'function' && getRol() !== 'admin');
+  if (emp !== 'patricio' && emp !== 'patrimer') { caja.innerHTML = ''; return; }
+  var h = ord_pendientes(emp).map(function(o) {
+    var c = ord_cuenta(emp, o.cuentaId);
+    return '<div class="fin-card" style="padding:12px;text-align:center;border:1px dashed rgba(224,162,58,.7);">'
+      + '<div style="font-size:14px;font-weight:700;color:var(--silver-bright);">' + notas_esc(ord_nombre(emp, o)) + '</div>'
+      + '<div style="font-size:11.5px;color:#e0a23a;margin-top:3px;">⏳ Orden pendiente · ' + ord_fecha(o.fecha) + '</div>'
+      + '<div style="font-size:18px;font-weight:700;color:var(--silver-bright);margin-top:5px;">' + fin_fmt(o.importe) + '</div>'
+      + '<div style="font-size:11px;color:var(--text-secondary);margin-top:3px;">' + (c ? 'Sale de ' + notas_esc(c.nombre || 'la cuenta') + ' · ' : '') + 'aún no cuenta como fondo</div>'
+      + (adm ? '<button class="btn-secondary" style="margin-top:9px;padding:8px 12px;font-size:12px;" onclick="ord_gestionar(\'' + o.id + '\',\'' + emp + '\')">Gestionar →</button>' : '') + '</div>';
+  }).join('');
+  if (adm) h += '<div style="text-align:center;margin:8px 0 2px;"><span onclick="ord_abrir()" style="display:inline-block;border:1px dashed var(--border);color:var(--silver-mid);border-radius:10px;padding:7px 14px;font-size:12px;font-weight:700;cursor:pointer;">⏳ Apuntar una orden pendiente</span></div>';
+  caja.innerHTML = h;
+}
+var ORD_INP = 'width:100%;background:var(--navy-mid);border:1px solid var(--border);border-radius:10px;color:var(--silver-bright);font-family:\'Rajdhani\',sans-serif;font-size:16px;font-weight:700;padding:10px;box-sizing:border-box;text-align:center;';
+function ord_capa(titulo, cuerpo) {
+  ord_cerrar();
+  var c = document.createElement('div'); c.id = 'ord-capa';
+  c.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:9000;display:flex;align-items:flex-end;justify-content:center;';
+  c.innerHTML = '<div style="background:var(--navy-dark);border-radius:20px 20px 0 0;padding:18px 18px calc(24px + env(safe-area-inset-bottom));width:100%;max-width:480px;box-sizing:border-box;max-height:92dvh;overflow-y:auto;">'
+    + '<div style="font-size:16px;font-weight:700;letter-spacing:.5px;color:var(--silver-bright);text-align:center;margin-bottom:12px;">' + titulo + '</div>' + cuerpo + '</div>';
+  document.body.appendChild(c);
+}
+function ord_cerrar() { var c = document.getElementById('ord-capa'); if (c) c.remove(); }
+function ord_campo(t, html) { return '<div style="margin-bottom:11px;"><div style="font-size:11.5px;color:var(--text-secondary);text-align:center;margin-bottom:4px;">' + t + '</div>' + html + '</div>'; }
+// Alta o corrección de una orden
+function ord_abrir(id) {
+  if (bloqueaSiViewer('Apuntar una orden de un fondo')) return;
+  var emp = fin_emp(), o = id ? ord_busca(emp, id) : null;
+  _ordEd = { emp: emp, id: o ? o.id : null };
+  var fondos = fin_visibles('fin:fondos'), cuentas = fin_visibles('fin:cuentas').filter(function(c) { return !c.libroCaja && c.id; });
+  if (!cuentas.length) { avisar('Antes añade en Finanzas la cuenta de la que sale el dinero.'); return; }
+  var opF = '<option value="">＋ Un fondo nuevo</option>' + fondos.filter(function(f) { return f.id; }).map(function(f) { return '<option value="' + notas_esc(f.id) + '"' + (o && o.fondoId === f.id ? ' selected' : '') + '>' + notas_esc(f.nombre || 'Fondo') + '</option>'; }).join('');
+  var opC = '<option value="">Elige la cuenta</option>' + cuentas.map(function(c) { return '<option value="' + notas_esc(c.id) + '"' + (o && o.cuentaId === c.id ? ' selected' : '') + '>' + notas_esc(c.nombre || 'Cuenta') + ' · ' + fin_fmt(c.saldo) + '</option>'; }).join('');
+  ord_capa('⏳ Orden pendiente',
+    ord_campo('¿Para qué fondo es?', '<select id="ord-fondo" onchange="ord_cambiaFondo()" style="' + ORD_INP + '">' + opF + '</select>')
+    + '<div id="ord-nuevo">' + ord_campo('Nombre del fondo', '<input id="ord-nombre" value="' + notas_esc(o && !o.fondoId ? o.nombre || '' : '') + '" style="' + ORD_INP + '">')
+    + ord_campo('Gestora', '<input id="ord-gestora" value="' + notas_esc(o ? o.gestora || '' : '') + '" style="' + ORD_INP + '">')
+    + '<label style="display:flex;align-items:center;justify-content:center;gap:9px;margin:0 0 12px;font-size:13px;font-weight:700;color:var(--silver-bright);"><input type="checkbox" id="ord-mon"' + (o && o.monetario ? ' checked' : '') + ' style="width:18px;height:18px;flex-shrink:0;">Es fondo monetario (cuenta como liquidez)</label></div>'
+    + ord_campo('Importe de la orden (euros)', '<input id="ord-importe" type="text" inputmode="decimal" value="' + (o ? numMiles_fmtDinero(o.importe) : '') + '" onfocus="numMiles_alEnfocar(this)" onblur="numMiles_alSalirDinero(this)" style="' + ORD_INP + '">')
+    + ord_campo('¿De qué cuenta sale?', '<select id="ord-cuenta" style="' + ORD_INP + '">' + opC + '</select>')
+    + ord_campo('Fecha de la orden', '<input id="ord-fecha" type="date" value="' + (o ? o.fecha : _fechaHoyLocal()) + '" style="' + ORD_INP + 'min-height:44px;-webkit-appearance:none;appearance:none;">')
+    + '<div style="font-size:11.5px;color:var(--text-secondary);text-align:center;margin-bottom:10px;">No se toca ningún saldo hasta que confirmes que se ha ejecutado.</div>'
+    + '<button class="btn1" onclick="ord_guardar()">Guardar la orden</button><button class="btn2" onclick="ord_cerrar()" style="margin-top:8px;">Cancelar</button>');
+  ord_cambiaFondo();
+}
+function ord_cambiaFondo() { document.getElementById('ord-nuevo').style.display = document.getElementById('ord-fondo').value ? 'none' : ''; }
+function ord_guardar() {
+  if (bloqueaSiViewer('Apuntar una orden de un fondo')) return;
+  if (!_ordEd) return;
+  var v = function(i) { return document.getElementById(i).value.trim(); }, emp = _ordEd.emp, hoy = _fechaHoyLocal();
+  var fondoId = v('ord-fondo'), imp = ord_r2(numES(v('ord-importe'))), fecha = v('ord-fecha'), cuentaId = v('ord-cuenta');
+  var f = fondoId ? ord_con(emp, function() { return fin_visibles('fin:fondos').filter(function(x) { return x.id === fondoId; })[0]; }) : null;
+  var nombre = f ? f.nombre : v('ord-nombre');
+  if (!nombre) { avisar('⚠️ Escribe el nombre del fondo.'); return; }
+  if (!(imp > 0)) { avisar('⚠️ Escribe el importe de la orden.'); return; }
+  if (!cuentaId) { avisar('⚠️ Elige de qué cuenta sale el dinero.'); return; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || fecha > hoy) { avisar('⚠️ Revisa la fecha de la orden.'); return; }
+  var ant = _ordEd.id ? ord_busca(emp, _ordEd.id) : null;
+  if (_ordEd.id && (!ant || ant.estado !== 'pendiente')) { ord_cerrar(); avisar('Esta orden ya se ha gestionado.'); fin_render(); return; }
+  var avisarEl = avm_suma(fecha, ORD_DIAS_1); if (avisarEl <= hoy) avisarEl = avm_suma(hoy, 1);
+  var o = Object.assign({}, ant || { id: 'ord' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), estado: 'pendiente', creada: new Date().toISOString() },
+    { fondoId: fondoId || '', nombre: nombre, gestora: f ? (f.gestora || '') : v('ord-gestora'), monetario: f ? !!f.monetario : document.getElementById('ord-mon').checked, importe: imp, cuentaId: cuentaId, fecha: fecha });
+  if (!ant || ant.fecha !== fecha) o.avisar = avisarEl;
+  ord_guardarLista(emp, o); ord_cerrar(); fin_renderFondos(); pend_render();
+  if (typeof showToast === 'function') showToast('✓ Orden apuntada · te pregunto el ' + ord_fecha(o.avisar), 'success');
+}
+// "Gestionar": ¿se ha ejecutado?
+function ord_gestionar(id, emp) {
+  if (bloqueaSiViewer('Gestionar una orden de un fondo')) return;
+  emp = emp || fin_emp(); var o = ord_busca(emp, id);
+  if (!o || o.deleted || o.estado !== 'pendiente') { avisar('Esta orden ya está gestionada.'); return; }
+  _ordEd = { emp: emp, id: id }; _ordSaldoTocado = false;
+  var c = ord_cuenta(emp, o.cuentaId), nom = ord_nombre(emp, o);
+  var fila = function(a, idv, col) { return '<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid rgba(255,255,255,.07);font-size:13px;"><span style="color:var(--silver-mid);">' + a + '</span><b id="' + idv + '" style="white-space:nowrap;color:' + col + ';"></b></div>'; };
+  ord_capa('¿Se ha ejecutado la orden?',
+    '<div style="text-align:center;font-size:13.5px;font-weight:700;color:var(--silver-bright);margin-bottom:12px;">' + notas_esc(nom) + (o.monetario ? '<div style="font-size:11.5px;font-weight:600;color:var(--accent-green);margin-top:2px;">💧 monetario: cuenta como liquidez</div>' : '') + '</div>'
+    + ord_campo('Importe ejecutado (euros)', '<input id="ord-eje" type="text" inputmode="decimal" value="' + numMiles_fmtDinero(o.importe) + '" onfocus="numMiles_alEnfocar(this)" onblur="numMiles_alSalirDinero(this);ord_calc()" oninput="ord_calc()" style="' + ORD_INP + '">')
+    + (c ? ord_campo('Saldo de ' + notas_esc(c.nombre || 'la cuenta') + ' después', '<input id="ord-saldo" type="text" inputmode="decimal" data-ahora="' + ord_r2(numES(c.saldo)) + '" value="" onfocus="numMiles_alEnfocar(this)" onblur="numMiles_alSalirDinero(this);ord_calc()" oninput="_ordSaldoTocado=true;ord_calc()" style="' + ORD_INP + '">'
+      + '<div style="font-size:11px;color:var(--text-secondary);text-align:center;margin-top:4px;">En la app tienes ahora ' + fin_fmt(c.saldo) + '. Si el banco te enseña otro saldo, escribe el del banco.</div>')
+      : '<div style="font-size:12px;color:#e0a23a;text-align:center;margin-bottom:10px;">La cuenta de la orden ya no está en Finanzas. Pulsa «Corregir la orden» y elige otra.</div>')
+    + '<div style="font-size:11.5px;color:var(--text-secondary);text-align:center;margin:4px 0;">Al confirmar, la app hará esto</div>'
+    + fila(o.fondoId ? 'Sumar la aportación al fondo' : 'Crear el fondo', 'ord-r1', 'var(--accent-green)') + fila('Cuenta ' + notas_esc(c ? c.nombre || '' : ''), 'ord-r2', '#e0a23a') + fila('Patrimonio total', 'ord-r3', 'var(--silver-bright)')
+    + '<button class="btn1" style="margin-top:12px;" onclick="ord_ejecutar()">Sí, ya se ha ejecutado</button>'
+    + '<button class="btn2" style="margin-top:8px;" onclick="ord_aunNo()">Aún no, recuérdamelo</button>'
+    + '<div style="display:flex;gap:8px;margin-top:8px;"><button class="btn2" style="flex:1;" onclick="ord_abrir(_ordEd.id)">✎ Corregir la orden</button><button class="btn2" style="flex:1;" onclick="ord_cancelar()">La he cancelado</button></div>'
+    + '<div onclick="ord_cerrar()" style="text-align:center;font-size:12.5px;color:var(--text-secondary);padding:14px 0 0;cursor:pointer;">Cerrar sin hacer nada</div>');
+  ord_calc();
+}
+function ord_calc() {
+  var e = document.getElementById('ord-eje'), s = document.getElementById('ord-saldo'); if (!e) return;
+  var imp = ord_r2(numES(e.value)), txt = function(i, t) { var x = document.getElementById(i); if (x) x.textContent = t; };
+  txt('ord-r1', '+' + fin_fmt(imp));
+  if (!s) { txt('ord-r2', '—'); txt('ord-r3', '—'); return; }
+  var ahora = parseFloat(s.dataset.ahora) || 0;
+  if (!_ordSaldoTocado) s.value = numMiles_fmtDinero(ord_r2(ahora - imp));
+  var d = ord_r2(numES(s.value) - ahora), tot = ord_r2(d + imp);
+  txt('ord-r2', (d > 0 ? '+' : d < 0 ? '−' : '') + fin_fmt(Math.abs(d)));
+  txt('ord-r3', Math.abs(tot) < 0.005 ? 'No cambia' : (tot > 0 ? '+' : '−') + fin_fmt(Math.abs(tot)));
+}
+function ord_ejecutar() {
+  if (bloqueaSiViewer('Confirmar una orden de un fondo')) return;
+  if (!_ordEd) return;
+  var emp = _ordEd.emp, o = ord_busca(emp, _ordEd.id);
+  if (!o || o.estado !== 'pendiente') { ord_cerrar(); avisar('Esta orden ya está gestionada.'); return; }
+  var imp = ord_r2(numES(document.getElementById('ord-eje').value)), sEl = document.getElementById('ord-saldo'), c = ord_cuenta(emp, o.cuentaId);
+  if (!(imp > 0)) { avisar('⚠️ Escribe el importe ejecutado.'); return; }
+  if (!sEl || !c) { avisar('⚠️ Elige antes la cuenta en «Corregir la orden».'); return; }
+  if (!sEl.value.trim()) { avisar('⚠️ Escribe el saldo que queda en la cuenta.'); return; }
+  var saldo = ord_r2(numES(sEl.value));
+  var hacer = function() {
+    var ahora = new Date().toISOString(), hoy = _fechaHoyLocal(), creado = '';
+    var ok = ord_con(emp, function() {
+      var fs = fin_load('fin:fondos'), f = o.fondoId ? fs.filter(function(x) { return x && x.id === o.fondoId && !x.deleted; })[0] : null;
+      if (o.fondoId && !f) return false;
+      if (f) {
+        f.aportado = ord_r2((parseFloat(f.aportado) || 0) + imp); f.valor = ord_r2((parseFloat(f.valor) || 0) + imp);
+        f.extras = (f.extras || []).concat({ fecha: hoy, importe: imp });
+        var y = hoy.slice(0, 4); if (f.esPlanPensiones) { var pa = fin_ppAportadoAnio(f, y); f.ppAnio = f.ppAnio || {}; f.ppAnio[y] = ord_r2(pa + imp); }
+        f.updatedAt = ahora;
+      } else {
+        var k = fin_asiClaveBrokerCuenta(c.nombre); creado = 'fo_' + o.id;
+        fs.push({ id: creado, nombre: o.nombre, gestora: o.gestora || '', cuenta: FIN_CUENTA_LABEL[k] ? k : 'otra', aportado: imp, valor: imp, monetario: !!o.monetario,
+          dcaActivo: false, dcaImporte: 0, dcaDias: [1, 15], dcaAplicadoHasta: '', esPlanPensiones: false, ppAnio: {}, saveActivo: false, saveImporte: 15, saveHist: [],
+          extras: [{ fecha: hoy, importe: imp }], updatedAt: ahora, valorFecha: ahora });
+      }
+      var cs = fin_load('fin:cuentas'), cc = cs.filter(function(x) { return x && x.id === c.id; })[0];
+      if (!cc) return false;
+      cc.saldo = saldo; cc.updatedAt = cc.saldoFecha = ahora;
+      fin_save('fin:fondos', fs); fin_save('fin:cuentas', cs);
+      return true;
+    });
+    if (!ok) { avisar('No encuentro el fondo o la cuenta de esta orden. Pulsa «Corregir la orden». No se ha cambiado nada.'); return; }
+    o.estado = 'ejecutada'; o.ejecutada = hoy; o.importeEjecutado = imp; if (creado) o.fondoCreado = creado;
+    ord_guardarLista(emp, o); ord_cerrar(); _ordEd = null;
+    fin_render(); pend_render();
+    if (typeof showToast === 'function') showToast('✓ Hecho: ' + (creado ? 'fondo creado' : 'aportación sumada') + ' y ' + (c.nombre || 'cuenta') + ' actualizada', 'success');
+  };
+  if (saldo < 0) showConfirm('⚠️', 'La cuenta quedaría en negativo', (c.nombre || 'La cuenta') + ' se quedaría con ' + fin_fmt(saldo) + '. Comprueba el saldo antes de seguir.', [{ label: 'Revisar', cls: 'c', fn: function() {} }, { label: 'Seguir igualmente', cls: 'r', fn: hacer }]);
+  else hacer();
+}
+function ord_aunNo() {
+  if (!_ordEd) return; var o = ord_busca(_ordEd.emp, _ordEd.id); if (!o || o.estado !== 'pendiente') { ord_cerrar(); return; }
+  o.avisar = avm_suma(_fechaHoyLocal(), ORD_DIAS_2); ord_guardarLista(_ordEd.emp, o); ord_cerrar(); fin_renderFondos(); pend_render();
+  if (typeof showToast === 'function') showToast('De acuerdo. Te vuelvo a preguntar el ' + ord_fecha(o.avisar), 'success');
+}
+function ord_cancelar() {
+  if (!_ordEd) return; var emp = _ordEd.emp, o = ord_busca(emp, _ordEd.id); if (!o) return;
+  showConfirm('⏳', '¿Quitar esta orden?', ord_nombre(emp, o) + ' · ' + fin_fmt(o.importe) + '. No se cambia ningún saldo.', [{ label: 'Volver', cls: 'c', fn: function() {} }, { label: 'Sí, quitarla', cls: 'r', fn: function() {
+    o.estado = 'cancelada'; ord_guardarLista(emp, o); ord_cerrar(); fin_renderFondos(); pend_render();
+    if (typeof showToast === 'function') showToast('✓ Orden quitada', 'success');
+  } }]);
+}
+function ord_avisosPend() {
+  var out = [], hoy = _fechaHoyLocal();
+  ['patricio', 'patrimer'].forEach(function(emp) { ord_pendientes(emp).forEach(function(o) {
+    if (String(o.avisar || o.fecha) > hoy) return;
+    var c = ord_cuenta(emp, o.cuentaId);
+    out.push({ icon: '⏳', t: '¿Se ha ejecutado la orden de ' + notas_esc(ord_nombre(emp, o)) + '?', s: fin_fmt(o.importe) + (c ? ' desde ' + notas_esc(c.nombre || 'la cuenta') : '') + ' · orden del ' + ord_fecha(o.fecha), accion: 'orden', empresa: emp, id: o.id });
+  }); });
+  return out;
+}
+// Móvil: el día señalado y, si no se contesta, cada 2 días.
+AVM_GEN.push(function ordenes(hoy, fin) {
+  var out = [];
+  ['patricio', 'patrimer'].forEach(function(emp) { ord_pendientes(emp).forEach(function(o) {
+    var f = String(o.avisar || o.fecha), n = 0;
+    while (f < hoy) f = avm_suma(f, ORD_DIAS_2);
+    for (; n < 5 && f <= fin; n++, f = avm_suma(f, ORD_DIAS_2)) out.push({ id: 'ord:' + o.id + ':' + f, fecha: f, title: '⏳ Orden de fondo', body: '¿Se ha ejecutado la orden de ' + ord_nombre(emp, o) + '? (' + avm_eur2(numES(o.importe)) + ')', nav: { accion: 'orden', empresa: emp, id: o.id } });
+  }); });
+  return out;
+});
 // Guarda la lista (solo Patricio, solo con la nube ya leída y solo si ha cambiado).
 var _avmT = null;
 function avm_programar() {
@@ -25530,6 +25747,7 @@ function fin_patrimonioCalc(emp) {
   try {
     var cuentas = fin_visibles('fin:cuentas').reduce(function(s, c) { return s + (parseFloat(c.saldo) || 0); }, 0);
     var fondos = fin_visibles('fin:fondos').reduce(function(s, f) { return s + (parseFloat(f.valor) || 0); }, 0);
+    var monetarios = fin_visibles('fin:fondos').reduce(function(s, f) { return s + (f.monetario ? (parseFloat(f.valor) || 0) : 0); }, 0); // 02/01/2027 (ya incluidos en "fondos")
     var acciones = fin_accValorEmp(emp); // D2
     var urbanitae = fin_urbPendiente(emp); // D6
     var prestamos = prs_capitalPendiente();
@@ -25537,7 +25755,7 @@ function fin_patrimonioCalc(emp) {
     var inmob = inm_patrimonioInmobiliario(emp);
     var financiero = cuentas + fondos + acciones + urbanitae + prestamos + letras;
     var deudas = 0; try { deudas = hip_deudaMia(_fechaHoyLocal(), emp); } catch (eH) {} // 02/12/2026: hipoteca (tu parte)
-    return { emp: emp, cuentas: cuentas, fondos: fondos, acciones: acciones, urbanitae: urbanitae, prestamos: prestamos, letras: letras,
+    return { emp: emp, cuentas: cuentas, fondos: fondos, monetarios: monetarios, acciones: acciones, urbanitae: urbanitae, prestamos: prestamos, letras: letras,
       inmob: inmob, financiero: financiero, deudas: deudas, total: financiero + inmob.total - deudas, igc: emp === 'patrimer' ? fin_igcValor() : 0 };
   } finally { window._finEmpForzada = prev; }
 }
@@ -25659,8 +25877,8 @@ function fin_patHist_calcularActual() {
   // 15/11/2026: del cálculo único (fin_patrimonioCalc); los préstamos cuentan como invertido.
   var P = fin_patrimonioCalc(fin_emp());
   return {
-    liquidez: P.cuentas,
-    invertido: P.fondos + P.acciones + P.urbanitae + P.prestamos + (P.letras || 0), // 16/12/2026: + Letras
+    liquidez: P.cuentas + P.monetarios, // 02/01/2027: los fondos monetarios cuentan como liquidez
+    invertido: P.fondos - P.monetarios + P.acciones + P.urbanitae + P.prestamos + (P.letras || 0), // 16/12/2026: + Letras
     inmobiliario: P.inmob.total,
     inmobSinValor: P.inmob.sinValor,
     inmobRefsSinValor: P.inmob.refsSinValor
@@ -25815,11 +26033,12 @@ function fin_patHist_desglose(ov) {
   var SIN = 'sin_asignar';
   fin_visibles('fin:fondos').forEach(function(f) {
     var v = (f.id in _ovF) ? _ovF[f.id] : numES(f.valor);
-    mercado += v;
-    if (f.cuenta) _linea(f.cuenta, _nombreClave(f.cuenta)).invertido += v;
-    else if (f.gestora) _linea('g_' + String(f.gestora).toLowerCase().replace(/\s+/g, ''), f.gestora).invertido += v;
-    else if (emp === 'patrimer') _linea('indexa', 'Indexa').invertido += v; // PUNTO 222: en Patrimer, los fondos son de Indexa
-    else _linea(SIN, 'Sin banco asignado').invertido += v;
+    var _mt = f.monetario ? 'liquidez' : 'invertido'; // 02/01/2027: un monetario es liquidez, no bolsa
+    if (!f.monetario) mercado += v;
+    if (f.cuenta) _linea(f.cuenta, _nombreClave(f.cuenta))[_mt] += v;
+    else if (f.gestora) _linea('g_' + String(f.gestora).toLowerCase().replace(/\s+/g, ''), f.gestora)[_mt] += v;
+    else if (emp === 'patrimer') _linea('indexa', 'Indexa')[_mt] += v; // PUNTO 222: en Patrimer, los fondos son de Indexa
+    else _linea(SIN, 'Sin banco asignado')[_mt] += v;
   });
   // PUNTO 222 (01/10/2026): en Patrimer todas las acciones están en Caixa (Patry).
   var accPorDefecto = emp === 'patrimer' ? 'caixa' : '';
@@ -26002,7 +26221,7 @@ function cierre_abrir() {
   var h = '';
   h += tit('🏦 Cuentas · saldo');
   cuentas.forEach(function(c, i) { h += fila(c.nombre || 'Cuenta', c.libroCaja ? 'libro de caja (se calcula con sus movimientos)' : '', 'cie-c' + i, numES(c.saldo), !!c.libroCaja); });
-  if (fondos.length) { h += tit('📊 Fondos · valor'); fondos.forEach(function(f, i) { h += fila(f.nombre || 'Fondo', f.gestora || '', 'cie-f' + i, numES(f.valor)); }); }
+  if (fondos.length) { h += tit('📊 Fondos · valor'); fondos.forEach(function(f, i) { h += fila(f.nombre || 'Fondo', notas_esc(f.gestora || '') + (f.monetario ? ' · 💧 liquidez' : ''), 'cie-f' + i, numES(f.valor)); }); }
   if (tickers.length || simples.length) {
     h += tit('📈 Acciones');
     tickers.forEach(function(t, i) { h += fila((FIN_NOMBRES[t] || t), (Math.round(pos[t] * 10000) / 10000).toLocaleString('es-ES') + ' acc · cotización', 'cie-t' + i, numES(_finCotizaciones[t])); });
@@ -26036,7 +26255,7 @@ function cierre_leer() {
   var C = _cierre; if (!C) return null;
   var liq = 0, inv = 0;
   C.cuentas.forEach(function(c, i) { liq += c.libroCaja ? numES(c.saldo) : _cierreVal('cie-c' + i, numES(c.saldo)); });
-  C.fondos.forEach(function(f, i) { inv += _cierreVal('cie-f' + i, numES(f.valor)); });
+  C.fondos.forEach(function(f, i) { var v = _cierreVal('cie-f' + i, numES(f.valor)); if (f.monetario) liq += v; else inv += v; });
   C.tickers.forEach(function(t, i) { inv += _cierreVal('cie-t' + i, numES(_finCotizaciones[t])) * C.pos[t]; });
   C.simples.forEach(function(x, i) { inv += _cierreVal('cie-s' + i, numES(x.valorActual)); });
   inv += C.urb;
@@ -26569,7 +26788,7 @@ function inf_datosEmp(emp, fecha) {
   window._finEmpForzada = emp;
   try {
     var cue = fin_visibles('fin:cuentas').map(function(c) { return { t: [c.entidad || FIN_CUENTA_LABEL[c.cuenta] || '', c.nombre || ''].filter(Boolean).join(' · ') || 'Cuenta', v: R(c.saldo) }; });
-    var fon = fin_visibles('fin:fondos').map(function(f) { return { t: f.nombre || 'Fondo', v: R(f.valor), s: f.esPlanPensiones ? 'plan de pensiones' : '', g: f.gestora || '' }; });
+    var fon = fin_visibles('fin:fondos').map(function(f) { return { t: f.nombre || 'Fondo', v: R(f.valor), s: f.esPlanPensiones ? 'plan de pensiones' : f.monetario ? 'monetario (liquidez)' : '', g: f.gestora || '' }; });
     var acc = [], _AP = fin_accPosiciones(), pos = _AP.pos; // 15/11/2026 (D2)
     _AP.simples.forEach(function(a) { acc.push({ t: a.nombre || a.ticker || 'Acción', v: R(a.valorActual) }); });
     Object.keys(pos).forEach(function(t) { var _c = fin_accCot(t); if (pos[t] > 0.000001 && _c) acc.push({ t: FIN_NOMBRES[t] || t, v: R(_c * pos[t]), s: fmtGlobal(pos[t].toFixed(pos[t] % 1 ? 4 : 0)) + ' acc.' }); });
@@ -27082,10 +27301,11 @@ function finperdash_invertidoPorCuenta() {
   var fondos = fin_visibles('fin:fondos');
   var acciones = fin_visibles('fin:acciones');
   var cuentaAcciones = _finAccionesCuentaLoad();
-  var resultado = { caixa: 0, myinvestor: 0, traderepublic: 0, otra: 0, sinAsignar: 0, sinCotizacion: [] };
+  var resultado = { caixa: 0, myinvestor: 0, traderepublic: 0, otra: 0, sinAsignar: 0, sinCotizacion: [], mon: { caixa: 0, myinvestor: 0, traderepublic: 0, otros: 0 } };
   fondos.forEach(function (f) {
     var v = parseFloat(f.valor) || 0;
     var c = f.cuenta;
+    if (f.monetario) { var _k = ['caixa', 'myinvestor', 'traderepublic'].indexOf(c) >= 0 ? c : 'otros'; resultado.mon[_k] += v; return; } // 02/01/2027
     if (resultado[c] !== undefined) resultado[c] += v; else resultado.sinAsignar += v;
   });
   // Posiciones abiertas por ticker (misma lógica que fin_renderAcciones).
@@ -27128,6 +27348,8 @@ function finperdash_render() {
   var myLiq = finperdash_saldoCuenta(cuentas, 'myinvestor');
   var trLiq = finperdash_saldoCuenta(cuentas, 'traderepublic');
   var inv = finperdash_invertidoPorCuenta();
+  // 02/01/2027: los fondos monetarios suman en la liquidez de su banco
+  caixa += inv.mon.caixa; myLiq += inv.mon.myinvestor; trLiq += inv.mon.traderepublic;
   var myInv = inv.myinvestor;
   var trInv = inv.traderepublic;
   var myTotal = myLiq + myInv;
@@ -27141,7 +27363,7 @@ function finperdash_render() {
   // cuadrar al céntimo con Finanzas e Inicio; aquí solo se reparte por cuenta.
   var _PF = fin_patrimonioCalc('patricio');
   var preInv = _PF.prestamos;
-  var totalLiq = caixa + efectivo + myLiq + trLiq;
+  var totalLiq = caixa + efectivo + myLiq + trLiq + inv.mon.otros;
   var totalInv = myInv + trInv + urbInv + caixaInv + preInv;
   var otrosFin = Math.round((_PF.financiero - totalLiq - totalInv) * 100) / 100; // cuentas u otros valores sin cuenta asignada
   if (Math.abs(otrosFin) < 0.01) otrosFin = 0;
@@ -27177,6 +27399,7 @@ function finperdash_render() {
   html += fila('Trade Republic · Liquidez', fin_fmt(trLiq), { borderTop: true });
   html += fila('Trade Republic · Invertido', fin_fmt(trInv));
   html += fila('Trade Republic · Total', fin_fmt(trTotal), { bold: true, colorVal: 'var(--accent-blue)', borderTop: true });
+  if (inv.mon.otros > 0) html += fila('Otros fondos monetarios · Liquidez', fin_fmt(inv.mon.otros), { bold: true, colorVal: 'var(--accent-blue)', borderTop: true }); // 02/01/2027
   if (urbInv > 0) html += fila('Urbanitae · Invertido', fin_fmt(urbInv), { bold: true, colorVal: 'var(--accent-blue)', borderTop: true });
   if (preInv > 0) html += fila('Préstamos · Por cobrar', fin_fmt(preInv), { bold: true, colorVal: 'var(--accent-blue)', borderTop: true }); // 15/11/2026
   if (otrosFin) html += fila('Otras cuentas y valores', fin_fmt(otrosFin), { bold: true, colorVal: 'var(--accent-blue)', borderTop: true }); // 15/11/2026
@@ -29067,6 +29290,7 @@ function pend_calcular() {
       try { sib_avisosFechas().forEach(function(x) { items.push(x); }); } catch (eSF) {} // 15/11/2026
       try { prs_avisosPend().forEach(function(x) { items.push(x); }); } catch (ePA) {} // 13/11/2026
       try { let_avisosPend().forEach(function(x) { items.push(x); }); } catch (eLA) {} // 16/12/2026: Letras del Tesoro
+      try { ord_avisosPend().forEach(function(x) { items.push(x); }); } catch (eOA) {} // 02/01/2027: órdenes de fondos
       try { hip_avisosPend().forEach(function(x) { items.push(x); }); } catch (eHA) {} // 02/12/2026
       // 15/11/2026 (D3): contratos activos cuyo arrendador no es el dueño del piso (un aviso agrupado).
       try { var _iprA = pend_inmPorRef(), _malA = [], _malL = [];
@@ -29148,6 +29372,7 @@ function pend_calcular() {
     if (it.accion === 'avisos_estado') return 1; // 16/12/2026
     if (it.icon === '🚨' || it.accion === 'nube' || it.accion === 'copia_drive' || it.icon === '💾' || it.icon === '🔒') return 1;
     if (it.accion === 'letra') return it.dias <= 7 ? 2 : 4; // 16/12/2026: urgente a 7 días
+    if (it.accion === 'orden') return 2; // 02/01/2027
     if (['contrato', 'ipc', 'subida', 'saveback', 'patrimonio_snapshot'].indexOf(it.accion) >= 0) return 2;
     if (it.accion === 'renta_datos' || it.accion === 'intereses' || it.accion === 'facturacion_mes' || it.accion === 'dividendo') return 3;
     return 4;
@@ -30294,6 +30519,8 @@ function pend_gestionar(i) {
     showModule(it.modulo);
   } else if (it.accion === 'avisos_estado') {
     avm_ayudaEstado(); // 16/12/2026
+  } else if (it.accion === 'orden') {
+    showModule('finanzas'); setTimeout(function() { ord_gestionar(it.id, it.empresa); }, 350); // 02/01/2027
   } else if (it.accion === 'letra') {
     let_irA(); // 16/12/2026
   } else if (it.accion === 'prestamo') {
@@ -30679,6 +30906,7 @@ window._refreshCurrentModule = function(key) {
     'patricio:emergencia': 'finanzas', // 12/11/2026
     'fin:prestamos:patricio': 'finanzas', 'fin:prestamos:patrimer': 'finanzas', // 13/11/2026
     'fin:letras:patrimer': 'finanzas', // 16/12/2026
+    'fin:ordenes:patricio': 'finanzas', 'fin:ordenes:patrimer': 'finanzas', // 02/01/2027
     'fin:hipotecas:patricio': 'finanzas', 'fin:hipotecas:patrimer': 'finanzas', 'fin:hist_etapas:patricio': 'finanzas', 'fin:hist_etapas:patrimer': 'finanzas', // 02/12/2026
     'inmuebles:alquileres_mensuales': 'renta',
     'inmuebles:seguro_ibi': 'renta',
