@@ -2365,7 +2365,7 @@ window.addEventListener('online', _flushOutbox);
 // desaparezca en silencio. También muestra la versión del archivo que está
 // ejecutando ese aparato en ese momento, para poder descartar que un
 // aparato esté sirviendo una copia vieja guardada en caché.
-const BUILD_ID = '270102_09';
+const BUILD_ID = '270102_10';
 window.BUILD_ID = BUILD_ID;
 let _authOk = null; // null = comprobando todavía, true/false = resultado ya conocido
 let _authError = '';
@@ -2440,7 +2440,7 @@ function _diagTexto() {
     var h = function(d) { return d ? d.toLocaleTimeString('es-ES') : '—'; };
     var C = window._diagCarga || {}, A = window._avmDiag || {}, R = window._ultimaReconciliacion;
     var prog = null; try { prog = JSON.parse(localStorage.getItem('app:avisos_prog') || 'null'); } catch (e) {}
-    return '\n\n— Diagnóstico —\nLectura de la nube: ' + (C.ini ? ('empezó ' + h(C.ini) + ' · ' + (C.fin ? 'terminó ' + h(C.fin) : 'SIN TERMINAR')) : 'NO EMPEZÓ') + (C.error ? ' · ERROR: ' + C.error : '') +
+    return '\n\n— Diagnóstico —\nLectura de la nube: ' + (C.ini ? ('empezó ' + h(C.ini) + ' · ' + (C.fin ? 'terminó ' + h(C.fin) : 'en marcha, ' + (C.n || 0) + ' de ' + (C.total || '?'))) : 'NO EMPEZÓ') + (C.error ? ' · ERROR: ' + C.error : '') +
       '\nComparación con la nube: ' + (R ? 'hecha' : 'NO HECHA') +
       '\nAvisos: ' + (A.ts ? (h(A.ts) + ' · ' + A.r + (A.n != null ? ' · ' + A.n + ' avisos' : '')) : 'no calculados') +
       '\nLista guardada en el móvil: ' + (prog ? ((prog.items || []).length + ' avisos · ' + (prog.gen || '').slice(0, 10)) : 'NO');
@@ -2449,6 +2449,12 @@ function _diagTexto() {
 window._diagTexto = _diagTexto;
 function _tocarPuntoNube() {
   const pendientes = Object.keys(_syncOutbox || {}).length;
+  // 02/01/2027: no decir "todo sincronizado" si aún no se ha terminado de leer la nube
+  const _C = window._diagCarga || {};
+  if (_authOk === true && pendientes === 0 && (!_C.fin || _C.error)) {
+    if (typeof _nubeMsg === 'function') _nubeMsg('⚪', _C.error ? 'No se ha podido leer la nube' : 'Leyendo la nube…', (_C.error ? 'La app lo vuelve a intentar sola. Comprueba que tienes cobertura.' : 'Tarda unos segundos. Espera a que la flecha ‹ se ponga en verde.') + '\n\nVersión de la app: ' + BUILD_ID + _diagTexto());
+    return;
+  }
   if (_authOk === true && pendientes === 0) {
     if (typeof _nubeMsg === 'function') _nubeMsg('🟢', 'Todo sincronizado', 'Este aparato está conectado a la nube y no tiene nada pendiente de subir.\n\nFlecha ‹ en verde = todo subido · ámbar = cambios por subir · rojo = sin conexión con la nube · gris = conectando.\n\nVersión de la app: ' + BUILD_ID + _diagTexto());
     return;
@@ -2466,7 +2472,7 @@ function _actualizarBadgeSync() {
     let color = '#2ecc71'; // verde
     if (_authOk === false) color = '#e74c3c';        // rojo: sin sesión
     else if (pendientes > 0) color = '#f0a830';      // ámbar: pendiente de subir
-    else if (_authOk === null) color = '#777';       // gris: comprobando
+    else if (_authOk === null || !(window._diagCarga && window._diagCarga.fin) || window._diagCarga.error) color = '#777'; // gris: comprobando o leyendo la nube
     document.documentElement.style.setProperty('--sync-color', color); // PUNTO 234: color de la flecha ‹
   } catch (e) { /* no romper la app por esto */ }
 }
@@ -3552,14 +3558,34 @@ function _rescateLocal(key, local, remoto) {
 }
 
 // ── LEER DESDE FIRESTORE (al iniciar) ─────────────────────────────
+// 02/01/2027: antes se leía un dato detrás de otro (unos 90); en el iPhone, si la app
+// se cerraba antes o una lectura se quedaba colgada, no se terminaba nunca y no se
+// hacía nada de lo que viene después (comparar con la nube, escuchar cambios,
+// avisos del móvil). Ahora se piden todos a la vez, con tope de tiempo y reintento.
+const LECTURA_TOPE = 15000;
+async function _leerDocNube(key) {
+  let ultimo = null;
+  for (let i = 0; i < 3; i++) {
+    let t = null;
+    try {
+      const snap = await Promise.race([
+        getDoc(doc(db, 'gestinmo_data', keyToDoc(key))),
+        new Promise(function(_, no) { t = setTimeout(function() { no(new Error('la lectura de ' + key + ' no responde')); }, LECTURA_TOPE); })
+      ]);
+      clearTimeout(t); window._diagCarga.n = (window._diagCarga.n || 0) + 1;
+      return snap;
+    } catch (e) { clearTimeout(t); ultimo = e; if (e && e.code === 'permission-denied') break; }
+  }
+  throw ultimo;
+}
 window.loadFromFirestore = async function() {
-  window._diagCarga = { ini: new Date(), fin: null, error: '' }; // 26/12/2026: diagnóstico (pulsación larga en la flecha)
+  window._diagCarga = { ini: new Date(), fin: null, error: '', n: 0, total: DATA_KEYS.length }; // 26/12/2026: diagnóstico (pulsación larga en la flecha)
   try {
     let loaded = 0;
     const _remotoLeido = {}; // PUNTO 231: lo que había en la nube al abrir
-    for (const key of DATA_KEYS) {
-      const docId = keyToDoc(key);
-      const snap = await getDoc(doc(db, 'gestinmo_data', docId));
+    const _leidos = await Promise.all(DATA_KEYS.map(_leerDocNube)); // 02/01/2027: todos a la vez
+    for (let iK = 0; iK < DATA_KEYS.length; iK++) {
+      const key = DATA_KEYS[iK], snap = _leidos[iK];
       _remotoLeido[key] = snap.exists() ? (snap.data() || {}).value : undefined;
       if (snap.exists()) {
         const data = snap.data();
@@ -3851,10 +3877,24 @@ window.startFirebaseSync = function() {
 // cualquier cambio anterior que se hubiera quedado sin confirmar en la
 // nube (PUNTO 49, reapertura del 03/09/2026 — ver _flushOutbox arriba).
 function _arrancarSincronizacion() {
-  window.loadFromFirestore().then(() => {
-    window.startFirebaseSync();
-    _flushOutbox();
+  let escuchando = false, intentos = 0, enCurso = false;
+  const intentar = function() {
+    if (enCurso) return;
+    enCurso = true; intentos++;
+    window.loadFromFirestore().then(() => {
+      enCurso = false;
+      if (!escuchando) { escuchando = true; window.startFirebaseSync(); _flushOutbox(); }
+      _actualizarBadgeSync();
+      // 02/01/2027: si la lectura falló, se repite sola (antes se quedaba así hasta reabrir la app)
+      if (window._diagCarga.error && intentos < 8) setTimeout(intentar, 20000);
+    });
+  };
+  document.addEventListener('visibilitychange', function() {
+    if (document.visibilityState !== 'visible') return;
+    if (window._diagCarga && window._diagCarga.error) { intentos = 0; intentar(); }
+    else if (window._ultimaReconciliacion && typeof window.avm_programar === 'function') window.avm_programar(); // lista de avisos al día al volver a la app
   });
+  intentar();
 }
 // PUNTO 214 (24/09/2026) — SEGURIDAD: LOGIN REAL EN LA NUBE.
 // Antes (03/09/2026) bastaba un login anónimo que la app hacía sola al abrir
@@ -25126,7 +25166,7 @@ function avm_abrir(nav) {
   // Si la app ya estaba abierta, el aviso llega como mensaje del service worker.
   try { navigator.serviceWorker && navigator.serviceWorker.addEventListener('message', function(ev) { var d = ev.data || {}; if (d.tipo === 'gestinmo-aviso' && d.nav) { if (getRol() === 'admin') avm_abrir(d.nav); } }); } catch (e) {}
   // Programar al abrir, cuando la nube esté leída.
-  var k = 0, t2 = setInterval(function() { k++; if (window._ultimaReconciliacion) { clearInterval(t2); setTimeout(avm_programar, 6000); setTimeout(function() { try { if (getRol() === 'admin' && window._leerEstadoAvisos) window._leerEstadoAvisos(); } catch (e) {} }, 9000); } else if (k > 90) clearInterval(t2); }, 2000);
+  var k = 0, t2 = setInterval(function() { k++; if (window._ultimaReconciliacion) { clearInterval(t2); setTimeout(avm_programar, 1000); setTimeout(function() { try { if (getRol() === 'admin' && window._leerEstadoAvisos) window._leerEstadoAvisos(); } catch (e) {} }, 9000); } else if (k > 900) clearInterval(t2); }, 2000);
 })();
 function let_avisosPend() {
   var out = [], cfg = let_cfg();
