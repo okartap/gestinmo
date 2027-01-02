@@ -2355,7 +2355,7 @@ window.addEventListener('online', _flushOutbox);
 // desaparezca en silencio. También muestra la versión del archivo que está
 // ejecutando ese aparato en ese momento, para poder descartar que un
 // aparato esté sirviendo una copia vieja guardada en caché.
-const BUILD_ID = '270102_05';
+const BUILD_ID = '270102_06';
 window.BUILD_ID = BUILD_ID;
 let _authOk = null; // null = comprobando todavía, true/false = resultado ya conocido
 let _authError = '';
@@ -15563,16 +15563,28 @@ function rus_loadHistorico() {
   return hist;
 }
 
-// Total rústico de un año (fallback al año anterior si no hay datos)
+// Total rústico FACTURADO de un año. 02/01/2027 (Patry): ya no se rellena con el año
+// anterior si falta; el rústico cuenta solo cuando se factura. Para estimar lo que
+// queda por facturar está rus_previsionAnio.
 function rus_totalAnio(anio) {
-  var hist = rus_loadHistorico();
-  var data = hist[String(anio)];
-  if (!data) {
-    var dataAnt = hist[String(anio - 1)];
-    if (!dataAnt) return 0;
-    return Object.values(dataAnt).reduce(function(s, v) { return s + (v.importe || 0); }, 0);
-  }
+  var data = rus_loadHistorico()[String(anio)] || {};
   return Object.values(data).reduce(function(s, v) { return s + (v.importe || 0); }, 0);
+}
+
+// Fincas del año anterior que aún no tienen importe este año (sin contar las vendidas).
+function rus_sinImporte(anio) {
+  var hist = rus_loadHistorico(), base = hist[String(anio - 1)] || {}, act = hist[String(anio)] || {}, vend = {};
+  try { (JSON.parse(localStorage.getItem('inmuebles:lista') || '[]') || []).forEach(function(i) { if (i && i.ref && i.estado === 'vendido') vend[i.ref] = 1; }); } catch (e) {}
+  return Object.keys(base).filter(function(r) { return !act[r] && !vend[r]; });
+}
+// Previsión del año: lo facturado + lo del año anterior de las fincas que faltan. Un año
+// ya pasado no se estima: es lo que se facturó. (Antes, al meter la primera finca del año
+// se dejaba de estimar el resto y la previsión caía de golpe.)
+function rus_previsionAnio(anio) {
+  var t = rus_totalAnio(anio);
+  if (anio < new Date().getFullYear()) return t;
+  var base = rus_loadHistorico()[String(anio - 1)] || {};
+  return Math.round((t + rus_sinImporte(anio).reduce(function(s, r) { return s + (base[r].importe || 0); }, 0)) * 100) / 100;
 }
 
 // BLINDAJE DE DATOS (Bloque 5b): total rústico de un mes concreto. Cada
@@ -15584,11 +15596,7 @@ function rus_totalAnio(anio) {
 function rus_totalMes(anio, mes) {
   var hist = rus_loadHistorico();
   var data = hist[String(anio)];
-  if (!data) {
-    var dataAnt = hist[String(anio - 1)];
-    if (!dataAnt) return 0;
-    data = dataAnt;
-  }
+  if (!data) return 0; // 02/01/2027: solo lo facturado (antes ponía lo del año anterior)
   var total = 0;
   Object.keys(data).forEach(function(ref) {
     var d = data[ref];
@@ -15712,7 +15720,7 @@ function rus_pendientes(anio) {
   var base = hist[String(anio - 1)] || {};
   var actual = hist[String(anio)] || {};
   var pend = [];
-  Object.keys(base).forEach(function(ref) {
+  rus_sinImporte(anio).forEach(function(ref) {
     if (!actual[ref]) {
       var f = rus_fechaCobro(ref, anio, base[ref].mes), p = f.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2] - RUS_DIAS_AVISO);
       if (new Date() >= d) pend.push({ ref: ref, nombre: base[ref].nombre, estimado: base[ref].importe || 0, fecha: f });
@@ -16052,8 +16060,8 @@ function fac_resumenAnual(year, facturas) {
 
   // Previsión: el urbano se proyecta con la media de los últimos meses
   // (el rústico no es un ingreso mensual recurrente, así que no entra en
-  // esa media) y se le suma el total rústico del año (real si ya está
-  // cargado, o estimado a partir del año anterior).
+  // esa media) y se le suma el rústico del año: lo facturado más la estimación
+  // de las fincas que faltan (rus_previsionAnio).
   var ultimos4 = [];
   for (var m4 = ultimoMes; m4 >= 1 && ultimos4.length < 4; m4--) {
     var mesK4 = year + '-' + String(m4).padStart(2,'0');
@@ -16065,7 +16073,7 @@ function fac_resumenAnual(year, facturas) {
   // 09/12/2026 (Patry): la previsión ya no proyecta la media hacia atrás. Antes era media × 12 y,
   // como las rentas suben a lo largo del año, salía por encima de lo real (en 2026, 3.180,76 € de más).
   // Ahora: lo ya facturado + la media de los últimos meses × los meses que faltan. En diciembre = lo real.
-  var prevision = acumActualUrbano + (mediaMes * Math.max(0, 12 - ultimoMes)) + rentaRusticoAnual;
+  var prevision = acumActualUrbano + (mediaMes * Math.max(0, 12 - ultimoMes)) + (_esPatrimer ? rus_previsionAnio(year) : 0);
 
   return {
     year: year,
@@ -28257,7 +28265,7 @@ function dash_render() {
     var dUrbVal = document.getElementById('dash-urbano-val'); if (dUrbVal) dUrbVal.textContent = fmtE(acumActual);
     var _rusReal = _esPatrimer ? (function(){ var h=rus_loadHistorico(); return h[String(year)] ? true : false; })() : false;
     var dRusVal = document.getElementById('dash-rustico-val');
-    if (dRusVal) { dRusVal.textContent = _esPatrimer ? fmtE(rentaRustico) : '—'; dRusVal.style.color = _rusReal ? 'var(--silver-bright)' : 'var(--silver-dim)'; }
+    if (dRusVal) { dRusVal.textContent = _esPatrimer ? fmtE(rentaRustico) : '—'; dRusVal.style.color = rentaRustico > 0 ? 'var(--silver-bright)' : 'var(--silver-dim)'; }
     // PUNTO 135 (07/09/2026): dividendos como 3ª categoría del Reparto —
     // mismo criterio visual que Rústico (solo cifra real en Patrimer, "—" en
     // Industrias, aunque ahí ya sale 0 igualmente porque fin_load no
