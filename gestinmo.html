@@ -1907,7 +1907,8 @@ select.field-input option { background: var(--navy-mid); }
   las ventanas emergentes (10000). */
   z-index: 100000;
   opacity: 0; transition: opacity 0.25s; pointer-events: none;
-  white-space: nowrap;
+  /* 02/01/2027: los largos pasan a varias líneas (antes se salían de la pantalla) */
+  width: max-content; max-width: 90vw; box-sizing: border-box; text-align: center;
 }
 .toast.show { opacity: 1; }
 .toast.success { border-color: rgba(76,175,130,0.4); color: var(--accent-green); }
@@ -2347,7 +2348,7 @@ window.addEventListener('online', _flushOutbox);
 // desaparezca en silencio. También muestra la versión del archivo que está
 // ejecutando ese aparato en ese momento, para poder descartar que un
 // aparato esté sirviendo una copia vieja guardada en caché.
-const BUILD_ID = '270102_03';
+const BUILD_ID = '270102_04';
 window.BUILD_ID = BUILD_ID;
 let _authOk = null; // null = comprobando todavía, true/false = resultado ya conocido
 let _authError = '';
@@ -24580,7 +24581,7 @@ AVM_GEN.push(function segurosIbi(hoy, fin) {
     var cuando = d === 0 ? 'Hoy se carga' : 'En 7 días se carga';
     var quien = L.length === 1 ? L[0].nom : L.length + ' pisos';
     out.push({ id: 'ibi:' + f + ':' + d + ':' + L.map(function(x) { return x.ref; }).sort().join(','), fecha: f, title: '🏛️ IBI', body: cuando + ' el IBI de ' + quien + (tot > 0 ? ' (' + avm_eur(tot) + ')' : '') + '.',
-      nav: L.length === 1 ? { accion: 'ibi_fecha', idx: L[0].idx, anio: L[0].anio, empresa: L[0].emp } : { accion: 'avm_modulo', modulo: 'inmuebles' } });
+      nav: avm_elegir('IBI', L.map(function(x) { return { t: x.nom, nav: { accion: 'ibi_fecha', idx: x.idx, anio: x.anio, empresa: x.emp } }; })) });
   });
   return out;
 });
@@ -24721,7 +24722,7 @@ AVM_GEN.push(function cobrosAlquiler(hoy, fin) {
     var L = grupos[f], ym = L[0].ym;
     var body = L.length === 1 ? 'Falta el cobro de ' + avm_nomMes(ym) + ' de ' + L[0].ref + ' (plazo hasta el ' + parseInt(L[0].lim.slice(8, 10), 10) + ').'
       : 'Faltan los cobros de ' + avm_nomMes(ym) + ' de ' + avm_lista(L.map(function(z) { return z.ref; })) + '.';
-    out.push({ id: 'cob:' + f + ':' + L.map(function(z) { return z.ref; }).sort().join(','), fecha: f, title: '📋 Alquileres', body: body, nav: { accion: 'renta_datos', empresa: 'patricio' } });
+    out.push({ id: 'cob:' + f + ':' + L.map(function(z) { return z.ref; }).sort().join(','), fecha: f, title: '📋 Alquileres', body: body, nav: { accion: 'renta_datos', bloque: 'bloque-alqmen', mes: ym, empresa: 'patricio' } });
   });
   return out;
 });
@@ -24732,13 +24733,13 @@ AVM_GEN.push(function datosRenta(hoy, fin) {
     var f = ym + '-05'; if (f < hoy || f > fin) return;
     var ant = avm_mesAnt(ym), falta = [], navs = [];
     try { var noms = JSON.parse(localStorage.getItem('renta:nominas:' + ant.slice(0, 4)) || '[]'); var nomAnt = RENTA_MESES_NOMBRE[parseInt(ant.slice(5, 7), 10) - 1];
-      if (!noms.some(function(n) { return n && n.mes === nomAnt && !renta_nomSoloExtra(n); })) { falta.push('la nómina de ' + avm_nomMes(ant)); navs.push({ accion: 'renta_datos', empresa: 'patricio' }); } } catch (e) {}
-    try { if (typeof rint_loadTodo === 'function' && !rint_loadTodo().some(function(x) { return x && !x.deleted && x.mes === ym; })) { falta.push('los intereses del 1 de ' + avm_nomMes(ym)); navs.push({ accion: 'intereses', empresa: 'patricio' }); } } catch (e) {}
+      if (!noms.some(function(n) { return n && n.mes === nomAnt && !renta_nomSoloExtra(n); })) { falta.push('la nómina de ' + avm_nomMes(ant)); navs.push({ accion: 'renta_datos', bloque: 'bloque-trabajo', empresa: 'patricio' }); } } catch (e) {}
+    try { if (typeof rint_loadTodo === 'function' && !rint_loadTodo().some(function(x) { return x && !x.deleted && x.mes === ym; })) { falta.push('los intereses del 1 de ' + avm_nomMes(ym)); navs.push({ accion: 'intereses', mes: ym, empresa: 'patricio' }); } } catch (e) {}
     try { (JSON.parse(localStorage.getItem('fin:fondos:patricio') || '[]') || []).forEach(function(fS) {
       if (!fS || fS.deleted || !fS.saveActivo || (fS.saveHist || []).some(function(h) { return h && h.mes === ant; })) return;
       falta.push('el Saveback de ' + avm_nomMes(ant)); navs.push({ accion: 'saveback', empresa: 'patricio', fondoId: fS.id, mes: ant });
     }); } catch (e) {}
-    if (falta.length) out.push({ id: 'rdat:' + ym + ':' + falta.length, fecha: f, title: '🧾 Renta · datos del mes', body: (falta.length === 1 ? 'Falta ' : 'Faltan ') + avm_lista(falta) + '.', nav: navs.length === 1 ? navs[0] : { accion: 'renta_datos', empresa: 'patricio' } });
+    if (falta.length) out.push({ id: 'rdat:' + ym + ':' + falta.length, fecha: f, title: '🧾 Renta · datos del mes', body: (falta.length === 1 ? 'Falta ' : 'Faltan ') + avm_lista(falta) + '.', nav: avm_elegir('Datos del mes que faltan', falta.map(function(t, k) { return { t: t.charAt(0).toUpperCase() + t.slice(1), nav: navs[k] }; })) });
   });
   return out;
 });
@@ -24751,7 +24752,7 @@ AVM_GEN.push(function fotoMes(hoy, fin) {
       return !l.some(function(r) { return r && r.id === ym; });
     });
     if (!faltan.length) return;
-    var quien = avm_lista(faltan.map(function(e) { return e.n; })), nav = { accion: 'patrimonio_snapshot', empresa: faltan[0].k };
+    var quien = avm_lista(faltan.map(function(e) { return e.n; })), nav = avm_elegir('Foto del mes', faltan.map(function(e) { return { t: e.n, nav: { accion: 'patrimonio_snapshot', empresa: e.k } }; }));
     [[ym + '-01', 'Toca la foto del 1 de ' + avm_nomMes(ym) + ': actualiza saldos y fondos de ' + quien + '.'], [ym + '-03', 'Sigue pendiente la foto del 1 de ' + avm_nomMes(ym) + ' de ' + quien + '.']].forEach(function(z, n) {
       if (z[0] >= hoy && z[0] <= fin) out.push({ id: 'foto:' + ym + ':' + n, fecha: z[0], title: '📸 Cierre del mes', body: z[1], nav: nav });
     });
@@ -24796,14 +24797,14 @@ AVM_GEN.push(function incidencias(hoy, fin) {
   var out = [], abiertas = (typeof inc_load === 'function' ? inc_load() : []).filter(function(x) { return x && !x.deleted && x.estado !== 'resuelta' && x.fecha; });
   abiertas.forEach(function(x) {
     var f0 = String(x.fecha).slice(0, 10), que = (x.ref ? x.ref + ' (' : '') + (x.titulo || 'incidencia') + (x.ref ? ')' : '');
-    [7, 15].forEach(function(d) { var f = avm_suma(f0, d); if (f >= hoy && f <= fin) out.push({ id: 'inc:' + (x.id || f0 + que) + ':' + d, fecha: f, title: '🔧 Incidencias', body: 'La incidencia de ' + que + ' lleva ' + d + ' días abierta.', nav: { accion: 'incidencia' } }); });
+    [7, 15].forEach(function(d) { var f = avm_suma(f0, d); if (f >= hoy && f <= fin) out.push({ id: 'inc:' + (x.id || f0 + que) + ':' + d, fecha: f, title: '🔧 Incidencias', body: 'La incidencia de ' + que + ' lleva ' + d + ' días abierta.', nav: { accion: 'incidencia', ref: x.ref, incId: x.id, empresa: avm_empRef(x.ref) } }); });
   });
   for (var f = hoy; f <= fin; f = avm_suma(f, 1)) {
     if (new Date(f + 'T12:00:00').getDay() !== 1) continue; // lunes
     var viejas = abiertas.filter(function(x) { return avm_suma(String(x.fecha).slice(0, 10), 15) < f; });
     if (!viejas.length) continue;
     var lista = avm_lista(viejas.map(function(x) { return (x.ref ? x.ref + ' (' + (x.titulo || 'incidencia') + ')' : (x.titulo || 'incidencia')); }));
-    out.push({ id: 'incl:' + f, fecha: f, title: '🔧 Incidencias', body: (viejas.length === 1 ? '1 incidencia lleva' : viejas.length + ' incidencias llevan') + ' más de 15 días abierta' + (viejas.length === 1 ? '' : 's') + ': ' + lista + '.', nav: { accion: 'incidencia' } });
+    out.push({ id: 'incl:' + f, fecha: f, title: '🔧 Incidencias', body: (viejas.length === 1 ? '1 incidencia lleva' : viejas.length + ' incidencias llevan') + ' más de 15 días abierta' + (viejas.length === 1 ? '' : 's') + ': ' + lista + '.', nav: avm_elegir('Incidencias abiertas', viejas.map(function(x) { return { t: (x.ref || '') + ' · ' + (x.titulo || 'incidencia'), nav: { accion: 'incidencia', ref: x.ref, incId: x.id, empresa: avm_empRef(x.ref) } }; })) });
   }
   return out;
 });
@@ -24850,20 +24851,26 @@ function avm_ayudaEstado() {
     { label: 'Abrir GitHub', cls: 'g', fn: function() { window.open('https://github.com/okartap/gestinmo/actions/workflows/avisos.yml', '_blank'); } }
   ]);
 }
+// 02/01/2027: un aviso con varias cosas lleva la lista para elegir. El envío al móvil
+// tiene un tope de tamaño: si la lista no cabe, se abre Pendiente de gestionar.
+function avm_empRef(ref) { var m = pend_inmPorRef()[ref]; return m ? normEmpresa(String(m.propietario || 'patrimer').toLowerCase()) : 'patrimer'; }
+function avm_elegir(titulo, L) {
+  if (L.length === 1) return L[0].nav;
+  var nav = { accion: 'elegir', titulo: titulo, lista: L };
+  return encodeURIComponent(JSON.stringify(nav)).length + JSON.stringify(nav).length <= 2600 ? nav : { accion: 'pend_lista' };
+}
 function avm_calcular() {
   var hoy = _fechaHoyLocal(), fin = avm_suma(hoy, AVM_DIAS), out = [];
   AVM_GEN.forEach(function(g) { try { (g(hoy, fin) || []).forEach(function(x) { if (x && x.id && x.fecha) out.push(x); }); } catch (e) { console.warn('Avisos (' + (g.name || '?') + '):', e.message); } });
   // Regla de Patry: si coinciden varios del mismo tipo el mismo día, un solo aviso con todos (uno por línea).
   var grupos = {}, orden = [];
   out.forEach(function(x) { var k = x.fecha + '|' + x.title; if (!grupos[k]) { grupos[k] = []; orden.push(k); } grupos[k].push(x); });
-  var MOD = { contrato: 'contratos', ipc: 'contratos', subida: 'contratos', rustico: 'cobros' };
   out = orden.map(function(k) {
     var L = grupos[k]; if (L.length === 1) return L[0];
     L.sort(function(a, b) { return a.id < b.id ? -1 : 1; });
     var navs = L.map(function(x) { return JSON.stringify(x.nav || null); }), igual = navs.every(function(n) { return n === navs[0]; });
-    var acc = L[0].nav && L[0].nav.accion, mismoTipo = L.every(function(x) { return x.nav && x.nav.accion === acc; });
-    // Varias fincas a la vez: se abre Pendiente de gestionar, con el botón de cada una (02/01/2027)
-    var nav = igual ? L[0].nav : mismoTipo && acc === 'rustico' ? { accion: 'pend_lista', empresa: 'patrimer' } : (mismoTipo && MOD[acc] ? { accion: 'avm_modulo', modulo: MOD[acc] } : L[0].nav);
+    // Varios a la vez: al tocarlo sale la lista, con el botón de cada uno (02/01/2027)
+    var nav = igual ? L[0].nav : avm_elegir(L[0].title, L.map(function(x) { return { t: x.body.length > 90 ? x.body.slice(0, 88) + '…' : x.body, nav: x.nav }; }));
     return { id: 'g:' + L.map(function(x) { return x.id; }).join('+'), fecha: L[0].fecha, title: L[0].title + ' (' + L.length + ')', body: L.map(function(x) { return '• ' + x.body; }).join('\n'), nav: nav };
   });
   out.sort(function(a, b) { return a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : (a.id < b.id ? -1 : 1); });
@@ -28651,7 +28658,7 @@ function pend_calcular() {
   try {
     var b = (typeof backupNecesitaAviso === 'function') ? backupNecesitaAviso() : null;
     if (b && b.necesita) {
-      items.push({ icon: '💾', t: 'Hace ' + b.dias + ' días que no guardas una copia de seguridad', s: 'Pantalla de inicio de sesión → "Guardar copia"' });
+      items.push({ icon: '💾', t: 'Hace ' + b.dias + ' días que no guardas una copia de seguridad', s: 'Pulsa para guardarla ahora', accion: 'copia_local' });
     }
   } catch (e) {}
   // 12/10/2026: copia automática en Drive (cada 14 días) pendiente porque Drive no estaba conectado
@@ -28693,7 +28700,7 @@ function pend_calcular() {
   // el administrador; desaparece solo al completarlos.
   try {
     if (getRol() === 'admin') {
-      var _inc = { fianza: [], inicio: [], dni: [] }, _incRefs = {};
+      var _inc = { fianza: [], inicio: [], dni: [] }, _incRefs = {}, _incL = [], _iprI = pend_inmPorRef();
       JSON.parse(localStorage.getItem('contratos:lista') || '[]').forEach(function(c) {
         if (!c || c.deleted || c.estado !== 'activo') return;
         var rus = c.tipo === 'rustica' || c.tipo === 'rusticatemp', ref = c.ref || c.inqNombre || 'contrato';
@@ -28701,6 +28708,8 @@ function pend_calcular() {
         if (!rus && !(fz > 0)) { _inc.fianza.push(ref); _incRefs[ref] = 1; }
         if (!c.inicio) { _inc.inicio.push(ref); _incRefs[ref] = 1; }
         if (!rus && !String(c.inqDNI || '').trim()) { _inc.dni.push(ref); _incRefs[ref] = 1; }
+        var _q = []; if (!rus && !(fz > 0)) _q.push('la fianza'); if (!c.inicio) _q.push('la fecha de inicio'); if (!rus && !String(c.inqDNI || '').trim()) _q.push('el DNI/NIE');
+        if (_q.length) _incL.push({ t: ref + (c.inqNombre && c.inqNombre !== ref ? ' · ' + c.inqNombre : ''), s: 'Falta ' + avm_lista(_q), nav: { accion: 'ctr_ficha', id: c.id, empresa: pend_empresaContrato(c, _iprI) } });
       });
       var _nInc = Object.keys(_incRefs).length;
       if (_nInc) {
@@ -28708,7 +28717,7 @@ function pend_calcular() {
         if (_inc.fianza.length) _det.push('sin fianza ' + _inc.fianza.length + ' (' + _inc.fianza.sort().join(', ') + ')');
         if (_inc.inicio.length) _det.push('sin fecha de inicio ' + _inc.inicio.length + ' (' + _inc.inicio.sort().join(', ') + ')');
         if (_inc.dni.length) _det.push('sin DNI/NIE ' + _inc.dni.length + ' (' + _inc.dni.sort().join(', ') + ')');
-        items.push({ icon: '📋', t: 'Faltan datos en ' + _nInc + ' contrato' + (_nInc === 1 ? '' : 's'), s: _det.join(' · '), accion: 'contratos_lista' });
+        items.push({ icon: '📋', t: 'Faltan datos en ' + _nInc + ' contrato' + (_nInc === 1 ? '' : 's'), s: _det.join(' · '), accion: 'elegir', titulo: 'Contratos con datos sin rellenar', lista: _incL.sort(function(a, b) { return a.t.localeCompare(b.t, 'es', { numeric: true }); }) });
       }
     }
   } catch (e) {}
@@ -28722,7 +28731,7 @@ function pend_calcular() {
     });
     Object.keys(_incPorEmp).forEach(function(e) {
       var l = _incPorEmp[e].sort(function(a, b) { return String(a.fecha).localeCompare(String(b.fecha)); });
-      items.push({ icon: '🔧', t: l.length + ' incidencia' + (l.length === 1 ? '' : 's') + ' abierta' + (l.length === 1 ? '' : 's') + ' hace más de 15 días', s: l.map(function(x) { return x.ref + ': ' + x.titulo + ' (' + inc_dias(x.fecha) + ' días)'; }).join(' · '), accion: 'incidencia', ref: l[0].ref, empresa: e });
+      items.push({ icon: '🔧', t: l.length + ' incidencia' + (l.length === 1 ? '' : 's') + ' abierta' + (l.length === 1 ? '' : 's') + ' hace más de 15 días', s: l.map(function(x) { return x.ref + ': ' + x.titulo + ' (' + inc_dias(x.fecha) + ' días)'; }).join(' · '), accion: 'elegir', titulo: 'Incidencias abiertas', lista: l.map(function(x) { return { t: x.ref + ' · ' + x.titulo, s: 'Abierta hace ' + inc_dias(x.fecha) + ' días', nav: { accion: 'incidencia', ref: x.ref, incId: x.id, empresa: e } }; }), empresa: e });
     });
   } catch (eInc) {}
   // 12/10/2026 — un solo aviso: valores catastrales que faltan para la Renta
@@ -28730,19 +28739,19 @@ function pend_calcular() {
   try {
     if (getRol() === 'admin' && typeof sib_faltanVC === 'function') {
       var _vc = sib_faltanVC();
-      if (_vc.n) items.push({ icon: '🏛️', t: 'Falta' + (_vc.n === 1 ? '' : 'n') + ' ' + _vc.n + ' valor' + (_vc.n === 1 ? '' : 'es') + ' catastral' + (_vc.n === 1 ? '' : 'es') + ' para la Renta', s: _vc.txt + ' · vienen en el recibo del IBI', accion: 'vc', idx: _vc.idx, anio: _vc.anio, empresa: 'patricio' });
+      if (_vc.n) items.push({ icon: '🏛️', t: 'Falta' + (_vc.n === 1 ? '' : 'n') + ' ' + _vc.n + ' valor' + (_vc.n === 1 ? '' : 'es') + ' catastral' + (_vc.n === 1 ? '' : 'es') + ' para la Renta', s: _vc.txt + ' · vienen en el recibo del IBI', accion: 'elegir', titulo: 'Valores catastrales que faltan', lista: _vc.lista, empresa: 'patricio' });
     }
   } catch (e) {}
   // 22/10/2026 (C1): certificados energéticos YA caducados (un solo aviso)
   try {
     if (getRol() === 'admin' && typeof cee_mas10 === 'function') {
-      var _ceeCad = [], _ceePrimero = null;
+      var _ceeCad = [], _ceeL = [];
       loadInmuebles().forEach(function(inm, ix) {
         if (!inm || inm.estado === 'vendido' || !inm.cee) return;
         var cd = inm.cee.caduca || cee_mas10(inm.cee.emision);
-        if (cd && sib_dias(cd) < 0) { _ceeCad.push(inm.ref || inm.direccion); if (_ceePrimero === null) _ceePrimero = ix; }
+        if (cd && sib_dias(cd) < 0) { _ceeCad.push(inm.ref || inm.direccion); _ceeL.push({ t: (inm.ref || '') + (inm.direccion ? ' · ' + inm.direccion : ''), s: 'Caducó el ' + String(cd).slice(0, 10).split('-').reverse().join('/'), nav: { accion: 'cee', idx: ix, empresa: normEmpresa(String(inm.propietario || 'patrimer').toLowerCase()) } }); }
       });
-      if (_ceeCad.length) items.push({ icon: '⚡', t: (_ceeCad.length === 1 ? 'Certificado energético caducado' : _ceeCad.length + ' certificados energéticos caducados'), s: _ceeCad.join(', '), accion: 'cee', idx: _ceePrimero });
+      if (_ceeCad.length) items.push({ icon: '⚡', t: (_ceeCad.length === 1 ? 'Certificado energético caducado' : _ceeCad.length + ' certificados energéticos caducados'), s: _ceeCad.join(', '), accion: 'elegir', titulo: 'Certificados energéticos caducados', lista: _ceeL });
     }
   } catch (e) {}
   // PUNTO 90b (03/09/2026): aviso del registro de actividad — solo para el
@@ -28810,13 +28819,13 @@ function pend_calcular() {
       try { let_avisosPend().forEach(function(x) { items.push(x); }); } catch (eLA) {} // 16/12/2026: Letras del Tesoro
       try { hip_avisosPend().forEach(function(x) { items.push(x); }); } catch (eHA) {} // 02/12/2026
       // 15/11/2026 (D3): contratos activos cuyo arrendador no es el dueño del piso (un aviso agrupado).
-      try { var _iprA = pend_inmPorRef(), _malA = [];
+      try { var _iprA = pend_inmPorRef(), _malA = [], _malL = [];
         (JSON.parse(localStorage.getItem('contratos:lista') || '[]') || []).forEach(function(c) {
           if (!c || c.deleted || c.estado !== 'activo' || !c.ref || !_iprA[c.ref]) return;
           var dueno = normEmpresa(String(_iprA[c.ref].propietario || 'patrimer').toLowerCase()), arr = ctr_empresaArrendador(c);
-          if (arr && dueno && arr !== dueno) _malA.push(c.ref + ' (' + (c.inqNombre || 'contrato') + ')');
+          if (arr && dueno && arr !== dueno) { _malA.push(c.ref + ' (' + (c.inqNombre || 'contrato') + ')'); _malL.push({ t: c.ref + ' · ' + (c.inqNombre || 'contrato'), s: 'Arrendador y dueño del piso no coinciden', nav: { accion: 'ctr_ficha', id: c.id, empresa: dueno } }); }
         });
-        if (_malA.length) items.push({ icon: '⚠️', t: _malA.length === 1 ? 'Un contrato tiene un arrendador que no es el dueño del piso' : _malA.length + ' contratos tienen un arrendador que no es el dueño del piso', s: _malA.join(' · ') + ' · revisa el arrendador del contrato o el propietario del piso', accion: 'contratos_lista' });
+        if (_malA.length) items.push({ icon: '⚠️', t: _malA.length === 1 ? 'Un contrato tiene un arrendador que no es el dueño del piso' : _malA.length + ' contratos tienen un arrendador que no es el dueño del piso', s: _malA.join(' · ') + ' · revisa el arrendador del contrato o el propietario del piso', accion: 'elegir', titulo: 'Arrendador distinto del dueño', lista: _malL });
       } catch (eAD) {}
       // 15/12/2026 (Patry): dividendos (confirmados y previstos) del Calendario de dividendos: aviso el día
       // de pago y, si pasa el día sin apuntarlo, sigue saliendo como "sin apuntar" hasta que se apunta.
@@ -29167,7 +29176,7 @@ function sib_copiar() {
 // ── Aviso único: valores catastrales que faltan para la Renta ────────────
 function sib_faltanVC() {
   var hoy = sib_hoy(), Y = hoy.getFullYear(), hoyS = sib_ymd(hoy);
-  var inms = loadInmuebles(), falta = {}, n = 0, primero = null, anioPrimero = null;
+  var inms = loadInmuebles(), falta = {}, n = 0, primero = null, anioPrimero = null, lista = [];
   inms.forEach(function(inm, idx) {
     if (!inm || String(inm.propietario || '').toLowerCase() !== 'patricio' || inm.estado === 'vendido') return;
     // 22/10/2026 (pedido por Patry): el año anterior solo se pide hasta el fin
@@ -29180,11 +29189,12 @@ function sib_faltanVC() {
       if (sib_vcCompleto(sib_registro(idx, a))) return;
       (falta[a] = falta[a] || []).push(inm.ref || ('Inmueble ' + (idx + 1)));
       n++;
+      lista.push({ t: (inm.ref || ('Inmueble ' + (idx + 1))) + (inm.direccion ? ' · ' + inm.direccion : ''), s: 'Valor catastral de ' + a, nav: { accion: 'vc', idx: idx, anio: a, empresa: 'patricio' } });
       if (primero === null) { primero = idx; anioPrimero = a; }
     });
   });
   var txt = Object.keys(falta).sort().map(function(a) { return a + ': ' + falta[a].slice().sort().join(', '); }).join(' · ');
-  return { n: n, txt: txt, idx: primero, anio: anioPrimero };
+  return { n: n, txt: txt, idx: primero, anio: anioPrimero, lista: lista };
 }
 // 22/10/2026 (C1): abre la ficha del inmueble en la pestaña Documentos
 function cee_irInmueble(idx) {
@@ -29298,13 +29308,14 @@ function inc_borrar(id) {
   ]);
   var cmS = document.getElementById('cm-s'); if (cmS) cmS.style.whiteSpace = 'pre-line';
 }
-function inc_irA(ref) {
+function inc_irA(ref, id) {
   var l = loadInmuebles(), idx = -1; for (var i = 0; i < l.length; i++) if (l[i] && l[i].ref === ref) { idx = i; break; }
   if (idx < 0) return;
   showModule('inmuebles');
   setTimeout(function() {
     if (typeof inm_showDetail === 'function') inm_showDetail(idx);
     var tab = document.querySelector('.detail-tab[onclick*="tab-incidencias"]'); if (tab) setDetailTab(tab, 'tab-incidencias');
+    if (id && getRol() === 'admin') setTimeout(function() { inc_abrir(ref, id); }, 300); // 02/01/2027: directo a esa incidencia
   }, 250);
 }
 
@@ -29665,7 +29676,7 @@ function agenda_calcular() {
       window._finEmpForzada = emp;
       divcal_datos().ev.forEach(function(e) {
         if ((e.estado === 'previsto' || e.estado === 'confirmado') && dentro(e.fecha))
-          ev.push({ f: e.fecha, icon: '💶', t: 'Dividendo ' + ((typeof FIN_NOMBRES !== 'undefined' && FIN_NOMBRES[e.ticker]) || e.ticker) + (e.scrip ? ' (scrip)' : ''), s: (e.estado === 'confirmado' ? 'confirmado' : 'previsto') + ' · ~' + divcal_eur(e.importe), emp: emp, tipo: 'div' });
+          ev.push({ f: e.fecha, icon: '💶', t: 'Dividendo ' + ((typeof FIN_NOMBRES !== 'undefined' && FIN_NOMBRES[e.ticker]) || e.ticker) + (e.scrip ? ' (scrip)' : ''), s: (e.estado === 'confirmado' ? 'confirmado' : 'previsto') + ' · ~' + divcal_eur(e.importe), emp: emp, tipo: 'div', nav: { accion: 'dividendo', empresa: emp, divId: e.id || '', divTicker: e.ticker, divFecha: e.fecha, divImporte: e.importe, divScrip: !!e.scrip, divAcc: e.acciones || 0 } });
       });
     } catch (x) {} finally { window._finEmpForzada = null; }
   });
@@ -29676,7 +29687,7 @@ function agenda_calcular() {
       if (!u || u.deleted || u.estado === 'cobrado' || typeof fin_urbanitaeVencimiento !== 'function') return;
       var d = fin_urbanitaeVencimiento(u); if (!d || isNaN(d.getTime())) return;
       var ds = sib_ymd(d);
-      if (dentro(ds)) ev.push({ f: ds, icon: '🏗️', t: 'Vence en Urbanitae: ' + (u.nombre || 'proyecto'), s: 'capital ' + fmtE(sib_num(u.capital)) + (u.vencUrb ? ' · fecha prevista por Urbanitae' : ' · fecha según plazo'), emp: emp, tipo: 'urb' });
+      if (dentro(ds)) ev.push({ f: ds, icon: '🏗️', t: 'Vence en Urbanitae: ' + (u.nombre || 'proyecto'), s: 'capital ' + fmtE(sib_num(u.capital)) + (u.vencUrb ? ' · fecha prevista por Urbanitae' : ' · fecha según plazo'), emp: emp, tipo: 'urb', nav: { accion: 'avm_urb', empresa: emp, urbId: u.id || '', urbNom: u.nombre, editar: false } });
     });
   });
   // 10/11/2026 (Patry, opción A): sin duplicados — lo que ya está en
@@ -29706,7 +29717,7 @@ function agenda_render() {
       + '<div style="flex-shrink:0;width:38px;text-align:center;line-height:1.05;"><div style="font-size:16px;font-weight:800;color:var(--silver-bright);">' + parseInt(p[2], 10) + '</div><div style="font-size:9.5px;font-weight:700;letter-spacing:.8px;color:var(--silver-dim);text-transform:uppercase;">' + SIB_MES3[parseInt(p[1], 10) - 1] + '</div></div>'
       + '<div style="font-size:15px;flex-shrink:0;">' + it.icon + '</div>'
       + '<div style="flex:1;min-width:0;"><div style="font-size:12.5px;color:var(--silver-bright);line-height:1.3;">' + sib_esc(it.t) + '</div>'
-      + '<div style="font-size:10.5px;color:var(--silver-dim);margin-top:1px;"><span style="color:' + empInfo.color + ';font-weight:700;">' + empInfo.n + '</span> · ' + cuando + (it.s ? ' · ' + sib_esc(it.s) : '') + '</div></div></div>';
+      + '<div style="font-size:10.5px;color:var(--silver-dim);margin-top:1px;"><span style="color:' + empInfo.color + ';font-weight:700;">' + empInfo.n + '</span> · ' + cuando + (it.s ? ' · ' + sib_esc(it.s) : '') + '</div></div><div style="flex-shrink:0;font-size:11px;font-weight:700;color:var(--blue);white-space:nowrap;">Gestionar →</div></div>';
   }).join('');
   if (items.length > AGENDA_VISIBLES) {
     html += '<div onclick="agenda_verTodo()" style="text-align:center;font-size:11.5px;color:#5b8dee;cursor:pointer;padding:6px 0 2px;">' + (_agendaTodo ? '▴ Ver menos' : '▾ Ver las ' + items.length) + '</div>';
@@ -29735,10 +29746,8 @@ function agenda_ir(i) {
     setTimeout(function() { renta_anio = it.anio; renta_render(); var b = document.getElementById('renta-resultado-real'); if (b && b.scrollIntoView) b.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 250);
   } else if (it.tipo === 'cee') {
     cee_irInmueble(it.idx); // 22/10/2026 (C1)
-  } else if (it.tipo === 'div') {
-    if (typeof divcal_abrir === 'function') divcal_abrir();
-  } else if (it.tipo === 'urb') {
-    showModule('finanzas');
+  } else if (it.nav) {
+    pend_ir(it.nav); // 02/01/2027: dividendo y Urbanitae, a su ventana
   }
 }
 
@@ -29897,6 +29906,27 @@ function pend_render() {
 // Lleva de "Pendiente de gestionar" (Inicio) directo a la pantalla y acción
 // que corresponde para resolver ese aviso concreto, sin tener que buscarlo
 // tú a mano por los distintos módulos.
+// 02/01/2027 (Patry): todo aviso lleva "Gestionar" y va directo al sitio. Si un aviso
+// reúne varias cosas (7 contratos, 2 pisos…), sale una lista con el botón de cada una.
+// L: [{ t: texto, s: detalle (opcional), nav: {accion…} }]
+function pend_elegir(titulo, L) {
+  if (L.length === 1) { pend_ir(L[0].nav); return; }
+  var prev = document.getElementById('pend-elegir'); if (prev) prev.remove();
+  var capa = document.createElement('div'); capa.id = 'pend-elegir';
+  capa.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:10060;display:flex;align-items:flex-end;justify-content:center;';
+  capa.onclick = function(ev) { if (ev.target === capa) capa.remove(); };
+  capa.innerHTML = '<div style="background:var(--navy-dark);border-radius:20px 20px 0 0;padding:20px 16px calc(24px + env(safe-area-inset-bottom));width:100%;max-width:480px;box-sizing:border-box;max-height:85vh;overflow:auto;">'
+    + '<div style="font-size:15px;font-weight:700;letter-spacing:.5px;color:var(--silver-bright);text-align:center;margin-bottom:12px;">' + sib_esc(titulo) + '</div>'
+    + L.map(function(x, k) {
+      var e = PEND_EMPRESAS[x.nav && x.nav.empresa] || { n: '', color: 'var(--silver-dim)' };
+      return '<div style="display:flex;align-items:center;gap:10px;padding:10px;margin:6px 0;border-radius:8px;border-left:4px solid ' + e.color + ';background:rgba(255,255,255,0.03);"><div style="flex:1;min-width:0;"><div style="font-size:13px;color:var(--silver-bright);line-height:1.35;">' + sib_esc(x.t) + '</div>' + (x.s ? '<div style="font-size:11px;color:var(--silver-dim);margin-top:2px;">' + sib_esc(x.s) + '</div>' : '') + '</div>'
+        + '<button class="btn-secondary" data-k="' + k + '" style="width:auto;flex-shrink:0;margin:0;padding:6px 12px;font-size:11px;">Gestionar →</button></div>';
+    }).join('')
+    + '<button class="btn-secondary" data-k="-1" style="margin-top:10px;">Cerrar</button></div>';
+  capa.querySelectorAll('button[data-k]').forEach(function(b) { b.onclick = function() { capa.remove(); var k = +b.dataset.k; if (k >= 0) pend_ir(L[k].nav); }; });
+  document.body.appendChild(capa);
+}
+function pend_ir(nav) { if (!nav || !nav.accion) return; _pendItems.push(nav); pend_gestionar(_pendItems.length - 1); }
 function pend_gestionar(i) {
   var it = _pendItems[i];
   if (!it || !it.accion) return;
@@ -29907,7 +29937,14 @@ function pend_gestionar(i) {
     if (typeof saveProfile === 'function') saveProfile(it.empresa);
     if (typeof applyProfile === 'function') applyProfile(it.empresa);
   }
-  if (it.accion === 'contrato') {
+  if (it.accion === 'elegir') {
+    pend_elegir(it.titulo || 'Elige qué gestionar', it.lista || []);
+  } else if (it.accion === 'ctr_ficha') {
+    showModule('contratos');
+    setTimeout(function() { if (typeof showDetalle === 'function') showDetalle(it.id); }, 250);
+  } else if (it.accion === 'copia_local') {
+    pedirPasswordExportar(); // misma ventana que "Guardar copia"
+  } else if (it.accion === 'contrato') {
     // Vence pronto → ficha del contrato + elegir Renovación/Rescisión
     showModule('contratos');
     setTimeout(function() {
@@ -29956,7 +29993,7 @@ function pend_gestionar(i) {
   } else if (it.accion === 'saveback') {
     if (typeof fin_saveAbrir === 'function') fin_saveAbrir('patricio', it.fondoId, it.mes);
   } else if (it.accion === 'incidencia') {
-    inc_irA(it.ref); // 11/11/2026 (I3)
+    inc_irA(it.ref, it.incId); // 11/11/2026 (I3)
   } else if (it.accion === 'rgas_ordenar') {
     rgas_ordenarAbrir(); // 08/11/2026
   } else if (it.accion === 'ppconf') {
@@ -30009,7 +30046,7 @@ function pend_gestionar(i) {
   } else if (it.accion === 'facturacion_mes') {
     // 09/12/2026: Patrimer → Facturación, con la ventana del mes en curso abierta
     showModule('cobros');
-    setTimeout(function() { try { fac_abrirNuevoHistorico(); } catch (e) {} }, 400);
+    setTimeout(function() { try { fac_abrirNuevoHistorico(); if (it.mes) document.getElementById('fac-hist-mes').value = it.mes; } catch (e) {} }, 400);
   } else if (it.accion === 'renta_datos') {
     // PUNTO 246: lleva a Renta Patricio, al año y mes en curso, con la tarjeta abierta.
     if (typeof saveProfile === 'function') saveProfile('patricio');
@@ -30021,12 +30058,14 @@ function pend_gestionar(i) {
         if (it.bloque === 'bloque-trabajo') {
           var dA = new Date(hoyR.getFullYear(), hoyR.getMonth() - 1, 1);
           if (typeof renta_anio !== 'undefined' && renta_anio !== dA.getFullYear()) { renta_anio = dA.getFullYear(); renta_render(); }
+          // 02/01/2027: directo a la ventana de añadir la nómina que falta
+          if (renta_datosMesPendientes().nomina) setTimeout(function() { renta_nomAnadirMes(RENTA_MESES_NOMBRE[dA.getMonth()]); }, 450);
         } else {
-          alqmen_mes = hoyR.getFullYear() + '-' + String(hoyR.getMonth() + 1).padStart(2, '0');
+          alqmen_mes = it.mes || hoyR.getFullYear() + '-' + String(hoyR.getMonth() + 1).padStart(2, '0');
           alqmen_render();
         }
-        var bl = document.getElementById(it.bloque);
-        if (bl && bl.style.display === 'none') renta_toggleBloque(it.bloque);
+        var bl = document.getElementById(it.bloque || 'bloque-alqmen');
+        if (bl && bl.style.display === 'none') renta_toggleBloque(bl.id);
         if (bl && bl.scrollIntoView) bl.parentNode.scrollIntoView({ behavior: 'smooth', block: 'start' });
       } catch (eR) {}
     }, 300);
