@@ -39,6 +39,9 @@ if (modo === 'diag') {
     if (d === 'app_push_subs' && v && typeof v === 'object') console.log('  móviles: ' + Object.values(v).filter(x => x && !x.deleted && x.endpoint).length + ' activos de ' + Object.keys(v).length);
     console.log(d + ': existe · elementos ' + n + ' · actualizado ' + (s.data().updatedAt && s.data().updatedAt.toDate ? s.data().updatedAt.toDate().toISOString() : String(s.data().updatedAt || '?')) + (v && v.gen ? ' · calculada ' + v.gen : ''));
   }
+  // 02/01/2027: qué documentos se han subido en los últimos 8 días (solo nombre y hora)
+  const todos = await db.collection('gestinmo_data').select('updatedAt').get(), lim = new Date(Date.now() - 8 * 86400000).toISOString();
+  todos.docs.map(x => [x.id, x.data().updatedAt]).map(([k, u]) => [k, u && u.toDate ? u.toDate().toISOString() : String(u || '')]).filter(x => x[1] >= lim).sort((a, b) => (a[1] < b[1] ? 1 : -1)).forEach(x => console.log('reciente ' + x[1].slice(0, 19) + ' ' + x[0]));
   process.exit(0);
 }
 const subs = (await leerValor('app_push_subs')) || {};
