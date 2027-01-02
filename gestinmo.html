@@ -2365,7 +2365,7 @@ window.addEventListener('online', _flushOutbox);
 // desaparezca en silencio. También muestra la versión del archivo que está
 // ejecutando ese aparato en ese momento, para poder descartar que un
 // aparato esté sirviendo una copia vieja guardada en caché.
-const BUILD_ID = '270102_08';
+const BUILD_ID = '270102_09';
 window.BUILD_ID = BUILD_ID;
 let _authOk = null; // null = comprobando todavía, true/false = resultado ya conocido
 let _authError = '';
@@ -3530,6 +3530,27 @@ window.syncToFirestore = async function(key, value) {
   }
 };
 
+// 02/01/2027: solo la primera vez en un aparato que viene del fallo de Safari (ver
+// el vigilante de localStorage). Añade a lo de la nube las entradas que solo están
+// aquí; nunca cambia ni quita nada de lo que ya hay en la nube.
+function _rescateLocal(key, local, remoto) {
+  if (!window._rescateSafari || !_valorValido(local) || local === remoto) return null;
+  try { if (typeof getRol !== 'function' || getRol() !== 'admin') return null; } catch (e) { return null; }
+  try {
+    const L = JSON.parse(local), R = JSON.parse(remoto);
+    const esObj = function(x) { return x && typeof x === 'object' && !Array.isArray(x); };
+    if (!esObj(L) || !esObj(R)) return null;
+    if (key === 'patricio:emergencia') return String(L.updatedAt || '') > String(R.updatedAt || '') ? local : null;
+    if (['rustico:historico', 'renta:resultado', 'inmuebles:seguros_mediador'].indexOf(key) < 0) return null;
+    let n = 0;
+    Object.keys(L).forEach(function(a) {
+      if (!(a in R)) { R[a] = L[a]; n++; return; }
+      if (key === 'rustico:historico' && esObj(L[a]) && esObj(R[a])) Object.keys(L[a]).forEach(function(b) { if (!(b in R[a])) { R[a][b] = L[a][b]; n++; } });
+    });
+    return n ? JSON.stringify(R) : null;
+  } catch (e) { return null; }
+}
+
 // ── LEER DESDE FIRESTORE (al iniciar) ─────────────────────────────
 window.loadFromFirestore = async function() {
   window._diagCarga = { ini: new Date(), fin: null, error: '' }; // 26/12/2026: diagnóstico (pulsación larga en la flecha)
@@ -3616,7 +3637,11 @@ window.loadFromFirestore = async function() {
             loaded++;
           } else {
             const pendiente = _pendingLocalWrites[key];
-            if (!pendiente || !data.updatedAt || data.updatedAt >= pendiente) {
+            const rescatado = _rescateLocal(key, localStorage.getItem(key), data.value); // 02/01/2027
+            if (rescatado) {
+              localStorage.setItem(key, rescatado); // cambio propio: se sube
+              loaded++;
+            } else if (!pendiente || !data.updatedAt || data.updatedAt >= pendiente) {
               _guardarDesdeNube(key, data.value);
               loaded++;
             } else {
@@ -3635,6 +3660,7 @@ window.loadFromFirestore = async function() {
     console.log(`Firebase: ${loaded} colecciones cargadas`);
     window._diagCarga.fin = new Date();
     window._firebaseReady = true;
+    if (window._rescateSafari) { window._rescateSafari = false; localStorage.removeItem('setItem'); }
     // Notificar que los datos están listos
     document.dispatchEvent(new CustomEvent('firebaseLoaded'));
   } catch(e) {
@@ -30480,7 +30506,16 @@ document.addEventListener("DOMContentLoaded", loginInit);
 
 // ─── INTERCEPTOR localStorage → Firebase ────────────────────────────
 (function() {
-  const _origSetItem = localStorage.setItem.bind(localStorage);
+  // 02/01/2027 — BUG REAL (confirmado con el motor de Safari): "localStorage.setItem = …"
+  // funciona en Chrome, pero en Safari (iPhone) solo guarda un dato suelto llamado
+  // "setItem" y este vigilante no llegaba a ejecutarse NUNCA: ni subía al momento lo
+  // guardado, ni apuntaba los borrados. Las listas se salvaban al reabrir la app
+  // (reconciliación), pero los datos sin fusión se perdían al leer la nube. Ahora se
+  // pone en Storage.prototype, que vale en todos los navegadores.
+  const _protoSet = Storage.prototype.setItem;
+  const _origSetItem = function(k, v) { _protoSet.call(localStorage, k, v); };
+  // Si está ese dato suelto, este aparato viene del fallo: la primera lectura de la nube rescata lo que solo esté aquí.
+  window._rescateSafari = localStorage.getItem('setItem') !== null;
   // PUNTO 51 (26/08/2026): cada vez que se guarda algo de Finanzas (cuentas,
   // acciones o fondos), dejamos constancia de la fecha/hora en
   // 'fin:ultima_actualizacion' para poder mostrarla en pantalla. Se excluye
@@ -30502,7 +30537,8 @@ document.addEventListener("DOMContentLoaded", loginInit);
   // datos igual para cualquier usuario que abra la app primero).
   window._appEstable = false;
   setTimeout(function() { window._appEstable = true; }, 10000);
-  localStorage.setItem = function(key, value) {
+  Storage.prototype.setItem = function(key, value) {
+    if (this !== window.localStorage) return _protoSet.call(this, key, value);
     // PUNTO 199 (23/09/2026): ¿esta escritura viene de la nube (no de ti)?
     const _desdeNube = !!window._escrituraDesdeNube;
     // PUNTO 198 (23/09/2026): apuntar lo que se borra, ANTES de guardar.
@@ -30518,7 +30554,9 @@ document.addEventListener("DOMContentLoaded", loginInit);
         window.syncToFirestore('fin:ultima_actualizacion', localStorage.getItem('fin:ultima_actualizacion'));
       }
     }
-    if (!_desdeNube && window._appEstable && key !== 'app:registro_actividad' && (window.DATA_KEYS || []).includes(key)) {
+    // 02/01/2027: las cotizaciones se actualizan solas también en el móvil de Mercedes; no es un cambio suyo.
+    const _automatico = key === 'fin:cotizaciones_auto' || key === 'fin:cotizaciones';
+    if (!_desdeNube && !_automatico && window._appEstable && key !== 'app:registro_actividad' && (window.DATA_KEYS || []).includes(key)) {
       try {
         if (typeof getRol === 'function' && getRol() === 'viewer') {
           _registrarActividad('posible_fuga', 'Se guardó un cambio real en "' + key + '" estando en modo Visualización — revisar qué botón no tiene el candado puesto');
@@ -30529,7 +30567,10 @@ document.addEventListener("DOMContentLoaded", loginInit);
     // PUNTO 199: el aparato de un visor (Mercedes) no vuelve a subir lo que acaba de recibir.
     let _esVisor = false;
     try { _esVisor = typeof getRol === 'function' && getRol() === 'viewer'; } catch (e) {}
-    if (window.syncToFirestore && !(_desdeNube && _esVisor)) {
+    // 02/01/2027: un dato sin fusión que acaba de bajar de la nube es idéntico al de la nube: no se vuelve a subir.
+    let _yaEnNube = false;
+    if (_desdeNube) { try { _yaEnNube = window._fusionParaClave(key, value, value) == null; } catch (e) {} }
+    if (window.syncToFirestore && !(_desdeNube && _esVisor) && !_yaEnNube) {
       window.syncToFirestore(key, value);
     }
   };
